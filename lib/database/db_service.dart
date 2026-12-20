@@ -29,9 +29,13 @@ class DbService extends GetxService {
 
   static AppDatabase get database => Get.find<DbService>().db;
 
-  /// Opens the encrypted database and registers the service. Safe to call
-  /// once; later calls return the same future.
+  /// Opens the encrypted database and registers the service. Idempotent
+  /// while opening or once open; after a *failed* open, calling again retries.
   static Future<DbService> init({DbKeyStore? keyStore}) {
+    if (_failed) {
+      _ready = Completer<DbService>();
+      _failed = false;
+    }
     if (_ready.isCompleted || _opening) return _ready.future;
     _opening = true;
     unawaited(_open(keyStore ?? DbKeyStore()));
@@ -39,6 +43,7 @@ class DbService extends GetxService {
   }
 
   static bool _opening = false;
+  static bool _failed = false;
 
   static Future<void> _open(DbKeyStore keyStore) async {
     try {
@@ -76,6 +81,7 @@ class DbService extends GetxService {
       // Already reported; listeners still receive the error, but an
       // un-awaited failure must not surface again as a fatal zone error.
       _ready.future.ignore();
+      _failed = true;
       _ready.completeError(error, s);
     } finally {
       _opening = false;

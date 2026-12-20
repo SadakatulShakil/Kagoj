@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:kagoj/app.dart';
 import 'package:kagoj/core/error/app_exception.dart';
 import 'package:kagoj/core/localization/app_translations.dart';
 import 'package:kagoj/core/network/network_controller.dart';
@@ -203,6 +204,29 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(reconnects, hasLength(1), reason: 'only offline → online fires');
       await sub.cancel();
+    });
+  });
+
+  group('KagojApp.designSizeFor', () {
+    test('phones scale to the 360×800 frame', () {
+      expect(
+        KagojApp.designSizeFor(const Size(360, 800)),
+        const Size(360, 800),
+      );
+      expect(
+        KagojApp.designSizeFor(const Size(412, 915)),
+        const Size(360, 800),
+      );
+    });
+
+    test('tablets are capped at 1.3× instead of ballooning', () {
+      final d = KagojApp.designSizeFor(const Size(1000, 800));
+      expect(1000 / d.width, closeTo(KagojApp.maxScale, 1e-9));
+      expect(800 / d.height, closeTo(1.0, 1e-9));
+    });
+
+    test('empty screen falls back to the default', () {
+      expect(KagojApp.designSizeFor(Size.zero), KagojApp.designSize);
     });
   });
 

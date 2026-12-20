@@ -91,10 +91,57 @@ class AppTranslations extends Translations {
     'ai_status.failed': 'AI পড়তে পারেনি',
     'ai_status.waitingQuota': 'AI রিডিং অপেক্ষায় (মাসিক সীমা)',
 
-    // Foundation preview (temporary home until phase 3)
-    'preview.title': 'কাগজ — ভিত্তি প্রস্তুত',
-    'preview.states': 'স্ক্রিনের অবস্থা',
-    'preview.sample_number': 'নমুনা সংখ্যা',
+    // Splash
+    'splash.db_error_title': 'আপনার কাগজের ভান্ডার খোলা যায়নি',
+
+    // Onboarding — common
+    'onboarding.next': 'পরবর্তী',
+    'onboarding.back': 'পেছনে',
+    'onboarding.step_of': 'ধাপ @current / @total',
+
+    // Onboarding — language
+    'onboarding.language_title': 'ভাষা বেছে নিন',
+    'onboarding.language_subtitle': 'পরে সেটিংস থেকে বদলাতে পারবেন।',
+
+    // Onboarding — intro
+    'onboarding.intro_title': 'কাগজ যা করে',
+    'onboarding.intro_capture_title': 'ছবি তুলুন বা শেয়ার করুন',
+    'onboarding.intro_capture_body':
+        'বিল, টিকিট, NID, ওয়ারেন্টি, রসিদ, স্কুলের নোটিশ, দলিল — যেকোনো কাগজ।',
+    'onboarding.intro_ai_title': 'AI পড়ে নেয়',
+    'onboarding.intro_ai_body':
+        'তারিখ, টাকার পরিমাণ, নম্বর — দরকারি তথ্য নিজে থেকেই বের হয়ে আসে।',
+    'onboarding.intro_remind_title': 'মনে করিয়ে দেয়, খুঁজে দেয়',
+    'onboarding.intro_remind_body':
+        'বিল দেওয়ার শেষ তারিখের আগে রিমাইন্ডার, আর যেকোনো কাগজ সেকেন্ডে খুঁজে পাওয়া।',
+
+    // Onboarding — privacy
+    'privacy.title': 'আপনার তথ্য, আপনার কাছেই',
+    'privacy.on_device':
+        'আপনার কাগজ এই ফোনেই এনক্রিপ্ট করে রাখা হয়। কাগজের কোনো নিজস্ব সার্ভার নেই।',
+    'privacy.gemini':
+        'AI দিয়ে পড়ার জন্য কাগজের ছবি Google-এর Gemini-তে পাঠানো হয়। Google এই ছবি তাদের AI মডেল প্রশিক্ষণে ব্যবহার করে না।',
+    'privacy.drive':
+        'Google Drive-এ ব্যাকআপ ঐচ্ছিক, এবং তাও এনক্রিপ্ট করা থাকে।',
+    'privacy.delete': 'যেকোনো সময় সব তথ্য মুছে ফেলতে পারবেন।',
+    'privacy.age_confirm': 'আমার বয়স ১৮ বছর বা তার বেশি',
+    'privacy.age_required': 'চালিয়ে যেতে বয়স নিশ্চিত করুন।',
+
+    // Onboarding — notifications
+    'notification.title': 'সময়মতো মনে করিয়ে দেব',
+    'notification.body':
+        'বিল দেওয়ার শেষ তারিখ, ওয়ারেন্টি শেষ হওয়া বা নবায়নের আগে আপনাকে জানাতে নোটিফিকেশনের অনুমতি দরকার।',
+    'notification.allow': 'অনুমতি দিন',
+    'notification.not_now': 'এখন না',
+    'notification.granted': 'নোটিফিকেশন চালু হয়েছে',
+    'notification.denied': 'ঠিক আছে, পরে সেটিংস থেকে চালু করতে পারবেন।',
+    'notification.open_settings': 'সেটিংস খুলুন',
+    'notification.start': 'শুরু করুন',
+
+    // Vault (placeholder until phase 6)
+    'vault.title': 'আমার কাগজ',
+    'vault.empty_title': 'এখনো কোনো কাগজ নেই',
+    'vault.empty_message': 'প্রথম কাগজের ছবি তুলুন — বাকিটা কাগজ সামলাবে।',
   };
 
   static const Map<String, String> enStrings = {
@@ -178,9 +225,57 @@ class AppTranslations extends Translations {
     'ai_status.failed': 'AI could not read',
     'ai_status.waitingQuota': 'AI reading waiting (monthly limit)',
 
-    // Foundation preview (temporary home until phase 3)
-    'preview.title': 'Kagoj — foundation ready',
-    'preview.states': 'Screen states',
-    'preview.sample_number': 'Sample number',
+    // Splash
+    'splash.db_error_title': 'Could not open your paper vault',
+
+    // Onboarding — common
+    'onboarding.next': 'Next',
+    'onboarding.back': 'Back',
+    'onboarding.step_of': 'Step @current of @total',
+
+    // Onboarding — language
+    'onboarding.language_title': 'Choose your language',
+    'onboarding.language_subtitle': 'You can change this later in Settings.',
+
+    // Onboarding — intro
+    'onboarding.intro_title': 'What Kagoj does',
+    'onboarding.intro_capture_title': 'Snap or share',
+    'onboarding.intro_capture_body':
+        'Bills, tickets, NID, warranties, receipts, school notices, deeds — any paper.',
+    'onboarding.intro_ai_title': 'AI reads it',
+    'onboarding.intro_ai_body':
+        'Dates, amounts and numbers are pulled out for you automatically.',
+    'onboarding.intro_remind_title': 'Reminds you, finds it fast',
+    'onboarding.intro_remind_body':
+        'Reminders before due dates, and any paper found in seconds.',
+
+    // Onboarding — privacy
+    'privacy.title': 'Your data stays yours',
+    'privacy.on_device':
+        'Your papers are stored encrypted on this phone. Kagoj has no server of its own.',
+    'privacy.gemini':
+        "For AI reading, the paper's image is sent to Google's Gemini. Google does not use it to train its AI models.",
+    'privacy.drive': 'Google Drive backup is optional, and encrypted too.',
+    'privacy.delete': 'You can delete all your data at any time.',
+    'privacy.age_confirm': 'I am 18 years or older',
+    'privacy.age_required': 'Please confirm your age to continue.',
+
+    // Onboarding — notifications
+    'notification.title': 'Reminders on time',
+    'notification.body':
+        'Kagoj needs notification permission to remind you before bill due dates, warranty expiry and renewals.',
+    'notification.allow': 'Allow',
+    'notification.not_now': 'Not now',
+    'notification.granted': 'Notifications are on',
+    'notification.denied':
+        'No problem — you can turn them on later in Settings.',
+    'notification.open_settings': 'Open settings',
+    'notification.start': 'Get started',
+
+    // Vault (placeholder until phase 6)
+    'vault.title': 'My papers',
+    'vault.empty_title': 'No papers yet',
+    'vault.empty_message':
+        'Snap your first paper — Kagoj takes care of the rest.',
   };
 }

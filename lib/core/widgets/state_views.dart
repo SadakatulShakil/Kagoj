@@ -134,17 +134,23 @@ class EmptyView extends StatelessWidget {
 }
 
 class ErrorView extends StatelessWidget {
-  const ErrorView({super.key, required this.error, this.onRetry});
+  const ErrorView({
+    super.key,
+    required this.error,
+    this.onRetry,
+    this.titleKey = 'state.error_title',
+  });
 
   final AppException error;
   final VoidCallback? onRetry;
+  final String titleKey;
 
   @override
   Widget build(BuildContext context) {
     return _StateMessage(
       icon: Icons.error_outline_rounded,
       iconColor: AppColors.danger,
-      title: 'state.error_title'.tr,
+      title: titleKey.tr,
       message: error.messageKey.tr,
       action: onRetry == null
           ? null
