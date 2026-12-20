@@ -1,0 +1,18 @@
+-- Full-text index over papers + their fields.
+--
+-- Tokenizer note: unicode61's default `categories` is 'L* N* Co', which treats
+-- Bengali vowel signs / hasanta (Unicode M* marks) as separators and splits
+-- "বিদ্যুৎ" into fragments. Adding M* keeps Bangla words whole.
+-- remove_diacritics 0: Bangla marks are letters, not accents.
+--
+-- Rows are maintained by PapersDao (not triggers) because the `fields`
+-- column aggregates paper_fields rows.
+CREATE VIRTUAL TABLE papers_fts USING fts5(
+  paper_id UNINDEXED,
+  title,
+  issuer,
+  summary,
+  ocr_text,
+  fields,
+  tokenize = "unicode61 remove_diacritics 0 categories 'L* N* Co M*'"
+);
