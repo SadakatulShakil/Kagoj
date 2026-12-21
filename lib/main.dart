@@ -7,12 +7,21 @@ import 'package:get/get.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
+import 'core/ai/ai_client.dart';
+import 'core/ai/worker_ai_provider.dart';
 import 'core/error/error_reporter.dart';
 import 'core/localization/locale_controller.dart';
 import 'core/network/network_controller.dart';
+import 'core/services/auth_service.dart';
+import 'core/services/file_storage_service.dart';
+import 'core/services/remote_config_service.dart';
 import 'core/services/user_pref_service.dart';
 import 'core/theme/theme_controller.dart';
 import 'database/db_service.dart';
+import 'features/ai_queue/data/background_entry.dart';
+import 'features/ai_queue/data/background_scheduler.dart';
+import 'features/ai_queue/domen/services/ai_queue_service.dart';
+import 'features/capture/data/share_intent_service.dart';
 
 void main() {
   runZonedGuarded<Future<void>>(() async {
@@ -32,6 +41,7 @@ void main() {
     await ErrorReporter.install();
 
     await UserPrefService().init();
+    await FileStorageService().init();
     // Cheap (in-memory tables); needed before any screen formats a date.
     await Future.wait([
       initializeDateFormatting('bn'),
@@ -39,7 +49,19 @@ void main() {
     ]);
     Get.put(LocaleController(), permanent: true);
     Get.put(ThemeController(), permanent: true);
-    Get.put(NetworkController(), permanent: true);
+    final network = Get.put(NetworkController(), permanent: true);
+    // The Worker picks the model; config + token are read per call.
+    Get.put<AiClient>(
+      WorkerAiProvider(
+        config: () => RemoteConfigService().ai,
+        idToken: AuthService().idToken,
+        isOffline: () => network.isOffline,
+      ),
+      permanent: true,
+    );
+    // Registered early so a cold-start share is captured; it holds files
+    // until the vault calls markReady().
+    Get.put(ShareIntentService(), permanent: true);
 
     runApp(const KagojApp());
 
@@ -52,5 +74,22 @@ void main() {
 
 Future<void> _deferredInit() async {
   // Errors are captured inside; screens await DbService.ready.
-  unawaited(DbService.init().then((_) {}, onError: (_) {}));
+  unawaited(DbService.init().then(_startAiQueue, onError: (_) {}));
+  unawaited(Get.find<ShareIntentService>().start());
+  // Both never throw; defaults apply until they finish.
+  unawaited(RemoteConfigService().init());
+  unawaited(AuthService().ensureSignedIn());
+  unawaited(const AiBackgroundScheduler().initialize());
+}
+
+/// AI queue in the UI isolate (WorkManager covers the app being closed).
+void _startAiQueue(DbService service) {
+  Get.put(
+    AiQueueService(
+      db: service.db,
+      runner: buildAiQueueRunner(db: service.db, client: Get.find<AiClient>()),
+      network: Get.find<NetworkController>(),
+    ),
+    permanent: true,
+  );
 }

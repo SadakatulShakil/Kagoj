@@ -191,7 +191,7 @@ void main() {
       await tester.tap(next);
       await tester.pumpAndSettle();
       expect(find.text(en['privacy.title']!), findsOneWidget);
-      expect(find.text(en['privacy.gemini']!), findsOneWidget);
+      expect(find.text(en['privacy.ai']!), findsOneWidget);
 
       // Blocked until the age box is ticked.
       await tester.tap(next);

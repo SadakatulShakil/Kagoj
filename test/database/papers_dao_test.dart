@@ -240,4 +240,60 @@ void main() {
     expect((await db.remindersDao.getById(reminder.id))!.isDeleted, isTrue);
     expect(await db.remindersDao.allActive(), isEmpty);
   });
+
+  group('applyAiRead', () {
+    test('fills empty columns, never overrides the user', () async {
+      final id = await db.papersDao.createPaper(
+        samplePaper(title: '', type: PaperType.other),
+      );
+      final user = await db.papersDao.addField(
+        id,
+        sampleField('due_date', 'My due date', '2026-12-30'),
+      );
+      await db.papersDao.updateFieldValue(user, '2026-12-31');
+
+      await db.papersDao.applyAiRead(
+        id,
+        type: PaperType.bill,
+        title: 'DESCO bill',
+        summary: 'Electricity bill',
+        fields: [
+          sampleField('due_date', 'Due date', '2026-12-28'),
+          sampleField('amount', 'Total', '1450'),
+        ],
+        amountPoisha: 145000,
+        documentDate: DateTime(2026, 12, 1),
+      );
+
+      final paper = (await db.papersDao.getPaper(id))!;
+      expect(paper.type, PaperType.bill);
+      expect(paper.title, 'DESCO bill');
+      expect(paper.summary, 'Electricity bill');
+      expect(paper.amountPoisha, 145000);
+      expect(paper.documentDate, DateTime(2026, 12, 1));
+      final fields = await db.papersDao.getFields(id);
+      expect(
+        fields.firstWhere((f) => f.key == 'due_date').value,
+        '2026-12-31',
+        reason: 'user-edited field wins',
+      );
+      expect(fields.map((f) => f.key), containsAll(['due_date', 'amount']));
+      expect((await db.papersDao.search('desco')).single.id, id);
+
+      // A second read must not replace the title/type the paper now has.
+      await db.papersDao.applyAiRead(
+        id,
+        type: PaperType.receipt,
+        title: 'Something else',
+        summary: '',
+        fields: const [],
+        amountPoisha: 1,
+      );
+      final again = (await db.papersDao.getPaper(id))!;
+      expect(again.type, PaperType.bill);
+      expect(again.title, 'DESCO bill');
+      expect(again.summary, 'Electricity bill');
+      expect(again.amountPoisha, 145000);
+    });
+  });
 }

@@ -47,32 +47,7 @@ class DbService extends GetxService {
 
   static Future<void> _open(DbKeyStore keyStore) async {
     try {
-      await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
-      setupSqlCipher();
-
-      // Application support (not documents): not user-visible, not in iOS
-      // Files app. Android auto-backup is disabled in the manifest because the
-      // Keystore-bound key cannot be restored with it.
-      final dir = await getApplicationSupportDirectory();
-      final file = File(p.join(dir.path, fileName));
-
-      final key = await keyStore.obtain();
-      if (key.created && await file.exists()) {
-        // DB from a previous install/backup whose key is gone: unreadable.
-        // Keep it aside (don't delete user bytes) and start fresh.
-        final aside =
-            '${file.path}.unreadable-${DateTime.now().millisecondsSinceEpoch}';
-        await file.rename(aside);
-        ErrorReporter.recordNonFatal(
-          StateError('DB key missing; moved old DB to $aside'),
-        );
-      }
-
-      final db = AppDatabase(openEncryptedExecutor(file, key.hexKey));
-      // Force the open now so key/cipher errors surface here, not on the
-      // first screen query.
-      await db.customSelect('SELECT 1').get();
-
+      final db = await openDatabase(keyStore: keyStore);
       final service = Get.put(DbService(db), permanent: true);
       _ready.complete(service);
     } catch (e, s) {
@@ -86,6 +61,54 @@ class DbService extends GetxService {
     } finally {
       _opening = false;
     }
+  }
+
+  /// Opens the encrypted database without registering it. Used by [init]
+  /// and by the WorkManager isolate (AI queue), which has no GetX app.
+  ///
+  /// [allowNewKey] false (background work): if the key can't be read, throw
+  /// instead of creating a new one — a transient Keystore failure must never
+  /// move the user's database aside.
+  static Future<AppDatabase> openDatabase({
+    DbKeyStore? keyStore,
+    bool allowNewKey = true,
+  }) async {
+    await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
+    setupSqlCipher();
+
+    // Application support (not documents): not user-visible, not in iOS
+    // Files app. Android auto-backup is disabled in the manifest because the
+    // Keystore-bound key cannot be restored with it.
+    final dir = await getApplicationSupportDirectory();
+    final file = File(p.join(dir.path, fileName));
+
+    final store = keyStore ?? DbKeyStore();
+    final ({String hexKey, bool created}) key;
+    if (allowNewKey) {
+      key = await store.obtain();
+    } else {
+      final existing = await store.read();
+      if (existing == null || !await file.exists()) {
+        throw StateError('Database key or file not available');
+      }
+      key = (hexKey: existing, created: false);
+    }
+    if (key.created && await file.exists()) {
+      // DB from a previous install/backup whose key is gone: unreadable.
+      // Keep it aside (don't delete user bytes) and start fresh.
+      final aside =
+          '${file.path}.unreadable-${DateTime.now().millisecondsSinceEpoch}';
+      await file.rename(aside);
+      ErrorReporter.recordNonFatal(
+        StateError('DB key missing; moved old DB to $aside'),
+      );
+    }
+
+    final db = AppDatabase(openEncryptedExecutor(file, key.hexKey));
+    // Force the open now so key/cipher errors surface here, not on the
+    // first query.
+    await db.customSelect('SELECT 1').get();
+    return db;
   }
 
   /// Test hook: register an in-memory database.

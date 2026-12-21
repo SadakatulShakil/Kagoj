@@ -14,6 +14,9 @@ sealed class AppException implements Exception {
   /// GetX translation key for the user-facing message.
   String get messageKey;
 
+  /// Values for `@placeholders` in the message (see [ValidationException]).
+  Map<String, String> get messageParams => const {};
+
   /// Whether retrying the same operation later can reasonably succeed.
   bool get isRetryable => false;
 
@@ -58,18 +61,35 @@ final class NetworkException extends AppException {
   bool get isRetryable => true;
 }
 
-/// Gemini returned 429 / resource exhausted, or the user's monthly free quota
-/// is used up. [isUserQuota] distinguishes the two.
+/// The user's monthly free quota is used up ([isUserQuota]), or the AI
+/// service is out of capacity (daily free allocation, rate limit). Either
+/// way the paper stays saved as "AI reading waiting".
 final class QuotaExceededException extends AppException {
   const QuotaExceededException({
     this.isUserQuota = false,
+    this.retryAt,
     super.cause,
     super.stackTrace,
   });
   final bool isUserQuota;
+
+  /// Earliest time a retry can succeed, from the server: the 1st of next
+  /// month (Asia/Dhaka) for the user quota, next 00:00 UTC for the daily
+  /// service limit. Null = use normal backoff.
+  final DateTime? retryAt;
   @override
   String get messageKey =>
       isUserQuota ? 'error.quota_user' : 'error.quota_service';
+  @override
+  bool get isRetryable => true;
+}
+
+/// The AI proxy rejected the sign-in (no Firebase user, or the ID token
+/// failed verification even after a refresh).
+final class AuthException extends AppException {
+  const AuthException({super.cause, super.stackTrace});
+  @override
+  String get messageKey => 'error.auth';
   @override
   bool get isRetryable => true;
 }
@@ -124,6 +144,19 @@ final class PermissionException extends AppException {
   @override
   String get messageKey =>
       permanentlyDenied ? 'error.permission_permanent' : 'error.permission';
+}
+
+/// User input broke a rule (too many pages, unsupported file, …).
+/// The key and params come from the rule itself, e.g.
+/// `ValidationException('capture.too_many_pages', params: {'max': '20'})`.
+final class ValidationException extends AppException {
+  const ValidationException(this.key, {this.params = const {}});
+  final String key;
+  final Map<String, String> params;
+  @override
+  String get messageKey => key;
+  @override
+  Map<String, String> get messageParams => params;
 }
 
 /// Anything not covered above.

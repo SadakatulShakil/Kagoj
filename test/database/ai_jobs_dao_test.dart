@@ -145,9 +145,107 @@ void main() {
     await db.aiJobsDao.enqueue(id);
     await db.aiJobsDao.markProcessing((await db.aiJobsDao.nextRunnable())!.id);
 
+    // Fresh: another isolate may be working on it right now.
+    expect(await db.aiJobsDao.resetStaleProcessing(), 0);
+    clock.advance(const Duration(minutes: 3));
     expect(await db.aiJobsDao.resetStaleProcessing(), 1);
     expect((await db.aiJobsDao.getForPaper(id))!.status, AiStatus.pending);
     expect(await db.aiJobsDao.resetStaleProcessing(), 0);
+  });
+
+  group('queue runner support', () {
+    test('claimNext takes the oldest runnable job exactly once', () async {
+      final a = await newPaper('a');
+      final b = await newPaper('b');
+      await db.aiJobsDao.enqueue(a);
+      clock.advance(const Duration(seconds: 1));
+      await db.aiJobsDao.enqueue(b);
+
+      final first = (await db.aiJobsDao.claimNext())!;
+      expect(first.paperId, a);
+      expect(first.status, AiStatus.processing);
+      expect(first.attempts, 1);
+      expect(await paperStatus(a), AiStatus.processing);
+
+      expect((await db.aiJobsDao.claimNext())!.paperId, b);
+      expect(await db.aiJobsDao.claimNext(), isNull);
+    });
+
+    test('a job another connection already claimed is skipped', () async {
+      final a = await newPaper('a');
+      final b = await newPaper('b');
+      await db.aiJobsDao.enqueue(a);
+      clock.advance(const Duration(seconds: 1));
+      await db.aiJobsDao.enqueue(b);
+      // Simulate the other isolate winning the race for `a`.
+      await db.customStatement(
+        "UPDATE ai_jobs SET status = 'processing' WHERE paper_id = ?",
+        [a],
+      );
+      expect((await db.aiJobsDao.claimNext())!.paperId, b);
+    });
+
+    test('markWaitingQuota until a time; releaseDue resumes it then', () async {
+      final id = await newPaper();
+      await db.aiJobsDao.enqueue(id);
+      final job = (await db.aiJobsDao.claimNext())!;
+      final until = clock.now.add(const Duration(hours: 2));
+      await db.aiJobsDao.markWaitingQuota(job.id, until: until);
+
+      expect(await paperStatus(id), AiStatus.waitingQuota);
+      expect(await db.aiJobsDao.nextWakeUp(), until);
+      expect(await db.aiJobsDao.releaseDueWaitingQuota(), 0);
+
+      clock.advance(const Duration(hours: 2));
+      expect(await db.aiJobsDao.releaseDueWaitingQuota(), 1);
+      final back = (await db.aiJobsDao.getForPaper(id))!;
+      expect(back.status, AiStatus.pending);
+      expect(back.attempts, 0);
+    });
+
+    test('parkAllPending parks every pending job until the 1st', () async {
+      final ids = [await newPaper('a'), await newPaper('b')];
+      for (final id in ids) {
+        await db.aiJobsDao.enqueue(id);
+      }
+      final until = DateTime(2027, 1, 1);
+      expect(await db.aiJobsDao.parkAllPending(until: until), 2);
+      for (final id in ids) {
+        expect(await paperStatus(id), AiStatus.waitingQuota);
+        expect((await db.aiJobsDao.getForPaper(id))!.nextAttemptAt, until);
+      }
+      expect(await db.aiJobsDao.nextRunnable(), isNull);
+    });
+
+    test('defer returns the job without using an attempt', () async {
+      final id = await newPaper();
+      await db.aiJobsDao.enqueue(id);
+      final job = (await db.aiJobsDao.claimNext())!;
+      await db.aiJobsDao.defer(job.id, code: 'offline');
+      final back = (await db.aiJobsDao.getForPaper(id))!;
+      expect(back.status, AiStatus.pending);
+      expect(back.attempts, 0);
+      expect(back.lastErrorCode, 'offline');
+      expect(await db.aiJobsDao.nextRunnable(), isNotNull);
+    });
+
+    test('cancel drops the job and marks the paper not AI-read', () async {
+      final id = await newPaper();
+      await db.aiJobsDao.enqueue(id);
+      await db.aiJobsDao.cancel(id);
+      expect(await db.aiJobsDao.getForPaper(id), isNull);
+      expect(await paperStatus(id), AiStatus.none);
+    });
+
+    test('markDone records the model', () async {
+      final id = await newPaper();
+      await db.aiJobsDao.enqueue(id);
+      final job = (await db.aiJobsDao.claimNext())!;
+      await db.aiJobsDao.markDone(job.id, model: 'gemma-4');
+      final done = (await db.aiJobsDao.getForPaper(id))!;
+      expect(done.modelUsed, 'gemma-4');
+      expect(done.attempts, 1);
+    });
   });
 
   test('watchCount reports pending jobs', () async {

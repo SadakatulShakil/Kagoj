@@ -40,7 +40,18 @@ enum AiStatus {
 }
 
 /// How a field value should be displayed / edited.
-enum FieldValueType { text, date, amount, phone, idNumber, number, address }
+/// Label key: `value_type.<name>`.
+enum FieldValueType {
+  text,
+  date,
+  amount,
+  phone,
+  idNumber,
+  number,
+  address;
+
+  String get labelKey => 'value_type.$name';
+}
 
 enum ReminderRepeat { none, monthly, yearly }
 

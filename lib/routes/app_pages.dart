@@ -1,9 +1,14 @@
 import 'package:get/get.dart';
 
+import '../features/ai_queue/domen/binding/manual_entry_binding.dart';
+import '../features/ai_queue/presentation/pages/manual_entry_page.dart';
+import '../features/capture/domen/binding/capture_binding.dart';
+import '../features/capture/presentation/pages/capture_review_page.dart';
 import '../features/onboarding/domen/binding/onboarding_binding.dart';
 import '../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../features/splash/domen/binding/splash_binding.dart';
 import '../features/splash/presentation/pages/splash_page.dart';
+import '../features/vault/domen/binding/vault_binding.dart';
 import '../features/vault/presentation/pages/vault_page.dart';
 import 'app_routes.dart';
 
@@ -23,7 +28,19 @@ abstract final class AppPages {
     GetPage<dynamic>(
       name: AppRoutes.home,
       page: () => const VaultPage(),
+      binding: VaultBinding(),
       transition: Transition.fadeIn,
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.capture,
+      page: () => const CaptureReviewPage(),
+      binding: CaptureBinding(),
+      transition: Transition.downToUp,
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.manualEntry,
+      page: () => const ManualEntryPage(),
+      binding: ManualEntryBinding(),
     ),
   ];
 }

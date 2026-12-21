@@ -21,7 +21,7 @@ class PrivacyStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InfoRow(icon: Icons.lock_rounded, body: 'privacy.on_device'.tr),
-          InfoRow(icon: Icons.auto_awesome_rounded, body: 'privacy.gemini'.tr),
+          InfoRow(icon: Icons.auto_awesome_rounded, body: 'privacy.ai'.tr),
           InfoRow(icon: Icons.cloud_done_rounded, body: 'privacy.drive'.tr),
           InfoRow(
             icon: Icons.delete_outline_rounded,

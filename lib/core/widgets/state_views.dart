@@ -151,7 +151,7 @@ class ErrorView extends StatelessWidget {
       icon: Icons.error_outline_rounded,
       iconColor: AppColors.danger,
       title: titleKey.tr,
-      message: error.messageKey.tr,
+      message: error.messageKey.trParams(error.messageParams),
       action: onRetry == null
           ? null
           : ElevatedButton.icon(

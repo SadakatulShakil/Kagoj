@@ -58,6 +58,10 @@ class AppTranslations extends Translations {
     'error.ai_invalid':
         'AI ঠিকমতো পড়তে পারেনি। আবার চেষ্টা করা হবে, অথবা নিজে তথ্য লিখুন।',
     'error.ai_disabled': 'AI রিডিং সাময়িকভাবে বন্ধ আছে। কাগজটি সংরক্ষিত আছে।',
+    'error.ai_rejected':
+        'এই কাগজটি AI রিডিংয়ের জন্য পাঠানো গেল না। আপনি নিজে তথ্য লিখে রাখতে পারেন।',
+    'error.auth':
+        'সার্ভারে যাচাই করা যায়নি। কাগজটি সংরক্ষিত আছে, একটু পরে আবার চেষ্টা করা হবে।',
     'error.storage':
         'ফোনের স্টোরেজে সমস্যা হয়েছে। জায়গা খালি আছে কিনা দেখুন।',
     'error.database': 'আপনার তথ্য খুলতে সমস্যা হয়েছে। অ্যাপটি আবার চালু করুন।',
@@ -118,9 +122,9 @@ class AppTranslations extends Translations {
     // Onboarding — privacy
     'privacy.title': 'আপনার তথ্য, আপনার কাছেই',
     'privacy.on_device':
-        'আপনার কাগজ এই ফোনেই এনক্রিপ্ট করে রাখা হয়। কাগজের কোনো নিজস্ব সার্ভার নেই।',
-    'privacy.gemini':
-        'AI দিয়ে পড়ার জন্য কাগজের ছবি Google-এর Gemini-তে পাঠানো হয়। Google এই ছবি তাদের AI মডেল প্রশিক্ষণে ব্যবহার করে না।',
+        'আপনার কাগজ এই ফোনেই এনক্রিপ্ট করে রাখা হয়, কোনো সার্ভারে নয়।',
+    'privacy.ai':
+        'AI দিয়ে পড়ার জন্য কাগজের ছবির একটি ছোট কপি আমাদের নিরাপদ সার্ভারে পাঠানো হয়। সার্ভার ছবিটি রেখে দেয় না, আর আপনার কাগজ দিয়ে কোনো AI মডেল প্রশিক্ষণ দেওয়া হয় না।',
     'privacy.drive':
         'Google Drive-এ ব্যাকআপ ঐচ্ছিক, এবং তাও এনক্রিপ্ট করা থাকে।',
     'privacy.delete': 'যেকোনো সময় সব তথ্য মুছে ফেলতে পারবেন।',
@@ -142,6 +146,70 @@ class AppTranslations extends Translations {
     'vault.title': 'আমার কাগজ',
     'vault.empty_title': 'এখনো কোনো কাগজ নেই',
     'vault.empty_message': 'প্রথম কাগজের ছবি তুলুন — বাকিটা কাগজ সামলাবে।',
+    'vault.untitled': 'নামহীন কাগজ',
+    'vault.pages': '@count পাতা',
+    'vault.retry_ai': 'আবার চেষ্টা',
+    'vault.fill_manually': 'নিজে লিখুন',
+
+    // Manual entry
+    'manual.title': 'নিজে তথ্য লিখুন',
+    'manual.intro':
+        'AI এই কাগজটি পড়তে পারেনি। দরকারি তথ্যগুলো নিজে লিখে রাখুন — খোঁজার সময় এগুলোও পাওয়া যাবে।',
+    'manual.not_found': 'কাগজটি পাওয়া যায়নি',
+    'manual.type': 'কাগজের ধরন',
+    'manual.paper_title': 'কাগজের নাম',
+    'manual.fields': 'তথ্য',
+    'manual.add_field': 'আরও তথ্য যোগ করুন',
+    'manual.remove_field': 'এই তথ্য মুছুন',
+    'manual.field_label': 'কী (যেমন: শেষ তারিখ)',
+    'manual.field_value': 'মান',
+    'manual.reminder': 'রিমাইন্ডার (ঐচ্ছিক)',
+    'manual.reminder_title': 'কী মনে করাবে',
+    'manual.reminder_date': 'তারিখ বেছে নিন',
+    'manual.saved': 'তথ্য সংরক্ষিত হয়েছে',
+    'manual.err_value_required': 'প্রতিটি তথ্যের মান লিখুন।',
+    'manual.err_amount': 'টাকার পরিমাণ শুধু সংখ্যায় লিখুন।',
+    'manual.err_reminder': 'রিমাইন্ডারের জন্য নাম ও তারিখ দুটোই দিন।',
+    'manual.err_nothing': 'অন্তত কাগজের নাম বা একটি তথ্য লিখুন।',
+    'value_type.text': 'লেখা',
+    'value_type.date': 'তারিখ',
+    'value_type.amount': 'টাকা',
+    'value_type.phone': 'ফোন নম্বর',
+    'value_type.idNumber': 'আইডি নম্বর',
+    'value_type.number': 'সংখ্যা',
+    'value_type.address': 'ঠিকানা',
+
+    // Capture
+    'capture.add': 'কাগজ যোগ করুন',
+    'capture.scan': 'স্ক্যান করুন',
+    'capture.scan_hint': 'ক্যামেরা দিয়ে — কিনারা নিজে থেকেই কেটে নেবে',
+    'capture.gallery': 'গ্যালারি থেকে',
+    'capture.gallery_hint': 'একসাথে কয়েকটি ছবি বাছাই করুন',
+    'capture.pdf': 'PDF ফাইল',
+    'capture.pdf_hint': 'ফোনে রাখা PDF বেছে নিন',
+    'capture.review_title': 'দেখে নিয়ে সংরক্ষণ করুন',
+    'capture.add_more': 'আরও পাতা',
+    'capture.add_more_camera': 'ক্যামেরা',
+    'capture.add_more_gallery': 'গ্যালারি',
+    'capture.remove_page': 'পাতা সরান',
+    'capture.page_n': 'পাতা @n',
+    'capture.save': 'সংরক্ষণ করুন',
+    'capture.saving': 'সংরক্ষণ হচ্ছে…',
+    'capture.saved': 'সংরক্ষিত — AI পড়ে নেবে',
+    'capture.discard_title': 'বাদ দেবেন?',
+    'capture.discard_message': 'এই পাতাগুলো এখনো সংরক্ষণ হয়নি।',
+    'capture.discard': 'বাদ দিন',
+    'capture.keep_editing': 'থাকুন',
+    'capture.empty': 'কোনো পাতা নেই। ছবি বা PDF যোগ করুন।',
+    'capture.too_many_pages': 'একটি কাগজে সর্বোচ্চ @max পাতা রাখা যায়।',
+    'capture.pdf_too_large': 'PDF সর্বোচ্চ @max MB হতে পারে।',
+    'capture.pdf_alone':
+        'PDF আলাদা একটি কাগজ হিসেবে সংরক্ষণ করুন — ছবির সাথে মেশানো যায় না।',
+    'capture.pdf_unreadable':
+        'PDF ফাইলটি খোলা যাচ্ছে না। পাসওয়ার্ড দেওয়া বা নষ্ট ফাইল হতে পারে।',
+    'capture.unsupported': 'এই ধরনের ফাইল রাখা যায় না — ছবি বা PDF দিন।',
+    'capture.scanner_unavailable':
+        'স্ক্যানার চালু হয়নি, সাধারণ ক্যামেরা খোলা হচ্ছে।',
   };
 
   static const Map<String, String> enStrings = {
@@ -192,6 +260,10 @@ class AppTranslations extends Translations {
         'AI could not read this properly. It will retry, or you can enter the details yourself.',
     'error.ai_disabled':
         'AI reading is temporarily paused. The paper is saved.',
+    'error.ai_rejected':
+        'This paper could not be sent for AI reading. You can enter the details yourself.',
+    'error.auth':
+        'Could not verify with the server. The paper is saved and will be retried shortly.',
     'error.storage': 'Phone storage problem. Check that you have free space.',
     'error.database': 'Could not open your data. Please restart the app.',
     'error.permission': 'Permission is needed for this.',
@@ -252,9 +324,9 @@ class AppTranslations extends Translations {
     // Onboarding — privacy
     'privacy.title': 'Your data stays yours',
     'privacy.on_device':
-        'Your papers are stored encrypted on this phone. Kagoj has no server of its own.',
-    'privacy.gemini':
-        "For AI reading, the paper's image is sent to Google's Gemini. Google does not use it to train its AI models.",
+        'Your papers are stored encrypted on this phone, not on a server.',
+    'privacy.ai':
+        "For AI reading, a small copy of the paper's image is sent to our secure server. The server doesn't keep it, and your papers are never used to train AI models.",
     'privacy.drive': 'Google Drive backup is optional, and encrypted too.',
     'privacy.delete': 'You can delete all your data at any time.',
     'privacy.age_confirm': 'I am 18 years or older',
@@ -277,5 +349,70 @@ class AppTranslations extends Translations {
     'vault.empty_title': 'No papers yet',
     'vault.empty_message':
         'Snap your first paper — Kagoj takes care of the rest.',
+    'vault.untitled': 'Untitled paper',
+    'vault.pages': '@count pages',
+    'vault.retry_ai': 'Try again',
+    'vault.fill_manually': 'Fill in yourself',
+
+    // Manual entry
+    'manual.title': 'Enter details yourself',
+    'manual.intro':
+        "AI couldn't read this paper. Type in the details you need — search finds them too.",
+    'manual.not_found': 'Paper not found',
+    'manual.type': 'Paper type',
+    'manual.paper_title': 'Paper name',
+    'manual.fields': 'Details',
+    'manual.add_field': 'Add a detail',
+    'manual.remove_field': 'Remove this detail',
+    'manual.field_label': 'Name (e.g. Due date)',
+    'manual.field_value': 'Value',
+    'manual.reminder': 'Reminder (optional)',
+    'manual.reminder_title': 'Remind me to',
+    'manual.reminder_date': 'Pick a date',
+    'manual.saved': 'Details saved',
+    'manual.err_value_required': 'Enter a value for every detail.',
+    'manual.err_amount': 'Enter the amount as a number.',
+    'manual.err_reminder': 'A reminder needs both a name and a date.',
+    'manual.err_nothing': 'Enter at least a paper name or one detail.',
+    'value_type.text': 'Text',
+    'value_type.date': 'Date',
+    'value_type.amount': 'Amount (Tk)',
+    'value_type.phone': 'Phone number',
+    'value_type.idNumber': 'ID number',
+    'value_type.number': 'Number',
+    'value_type.address': 'Address',
+
+    // Capture
+    'capture.add': 'Add paper',
+    'capture.scan': 'Scan',
+    'capture.scan_hint': 'With the camera — edges are cropped automatically',
+    'capture.gallery': 'From gallery',
+    'capture.gallery_hint': 'Pick several photos at once',
+    'capture.pdf': 'PDF file',
+    'capture.pdf_hint': 'Choose a PDF on your phone',
+    'capture.review_title': 'Review and save',
+    'capture.add_more': 'Add pages',
+    'capture.add_more_camera': 'Camera',
+    'capture.add_more_gallery': 'Gallery',
+    'capture.remove_page': 'Remove page',
+    'capture.page_n': 'Page @n',
+    'capture.save': 'Save',
+    'capture.saving': 'Saving…',
+    'capture.saved': 'Saved — AI will read it',
+    'capture.discard_title': 'Discard?',
+    'capture.discard_message': 'These pages have not been saved yet.',
+    'capture.discard': 'Discard',
+    'capture.keep_editing': 'Keep editing',
+    'capture.empty': 'No pages. Add a photo or a PDF.',
+    'capture.too_many_pages': 'A paper can have at most @max pages.',
+    'capture.pdf_too_large': 'A PDF can be at most @max MB.',
+    'capture.pdf_alone':
+        'Save a PDF as its own paper — it cannot be mixed with photos.',
+    'capture.pdf_unreadable':
+        'This PDF cannot be opened. It may be password-protected or damaged.',
+    'capture.unsupported':
+        'This kind of file cannot be saved — use a photo or a PDF.',
+    'capture.scanner_unavailable':
+        'The scanner did not start, opening the regular camera.',
   };
 }

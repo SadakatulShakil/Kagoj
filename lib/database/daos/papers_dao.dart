@@ -96,6 +96,47 @@ class PapersDao extends DatabaseAccessor<AppDatabase> with _$PapersDaoMixin {
     });
   }
 
+  /// Writes an AI read onto [paperId] without overriding the user:
+  /// - [type] only if the paper is still `other`, [title] only if empty;
+  /// - [summary] always (AI-owned);
+  /// - [amountPoisha] / [documentDate] only if not set yet;
+  /// - [fields] via [replaceFields] (user-edited fields win).
+  Future<void> applyAiRead(
+    String paperId, {
+    required PaperType type,
+    required String title,
+    required String summary,
+    required List<PaperFieldsCompanion> fields,
+    int? amountPoisha,
+    DateTime? documentDate,
+  }) {
+    return transaction(() async {
+      final paper = await getPaper(paperId);
+      if (paper == null) return;
+      await (update(papers)..where((p) => p.id.equals(paperId))).write(
+        PapersCompanion(
+          type: paper.type == PaperType.other
+              ? Value(type)
+              : const Value.absent(),
+          title: paper.title.trim().isEmpty && title.trim().isNotEmpty
+              ? Value(title.trim())
+              : const Value.absent(),
+          summary: summary.trim().isEmpty
+              ? const Value.absent()
+              : Value(summary.trim()),
+          amountPoisha: paper.amountPoisha == null && amountPoisha != null
+              ? Value(amountPoisha)
+              : const Value.absent(),
+          documentDate: paper.documentDate == null && documentDate != null
+              ? Value(documentDate)
+              : const Value.absent(),
+        ),
+      );
+      // Touches updatedAt and re-indexes (title/summary included).
+      await replaceFields(paperId, fields);
+    });
+  }
+
   /// User edit of a single field value — marks it user-edited.
   Future<void> updateFieldValue(String fieldId, String value) {
     return transaction(() async {

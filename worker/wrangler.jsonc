@@ -1,0 +1,47 @@
+// Kagoj AI proxy. Setup steps: docs/firebase_setup_phase5.md (Part B).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kagoj-ai",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  "ai": { "binding": "AI" },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kagoj-quota",
+      "database_id": "b7dab7fc-063a-4f01-bc0f-7be91a6d5b43",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "vars": {
+    // "workers-ai" (default) or "claude" (needs the ANTHROPIC_API_KEY secret).
+    "AI_PROVIDER": "workers-ai",
+    // "false" = every read answers ai_disabled; papers wait in the app.
+    "AI_ENABLED": "true",
+    "FIREBASE_PROJECT_ID": "kagoj-64762",
+    // Free AI reads per user per month (Asia/Dhaka calendar month).
+    "FREE_MONTHLY_QUOTA": "20",
+    // Base64 of one ~1024px JPEG is ~200 KB; 1.5 MB leaves room for 2–3 pages.
+    "MAX_IMAGE_BYTES": "1500000",
+    "MAX_IMAGES": "1",
+    "MAX_OUTPUT_TOKENS": "2048",
+
+    // Workers AI: vision model + its neuron rates (Cloudflare pricing page).
+    "WORKERS_AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "NEURONS_PER_M_INPUT": "9091",
+    "NEURONS_PER_M_OUTPUT": "27273",
+    // USD per 1,000 neurons above the daily free allocation.
+    "USD_PER_K_NEURONS": "0.011",
+
+    // Claude (used when AI_PROVIDER = "claude"). Prices in USD per 1M tokens.
+    "CLAUDE_MODEL": "claude-haiku-5-5",
+    "CLAUDE_USD_PER_M_INPUT": "0.10",
+    "CLAUDE_USD_PER_M_OUTPUT": "0.50"
+  }
+  // Secret (not in this file): npx wrangler secret put ANTHROPIC_API_KEY
+}

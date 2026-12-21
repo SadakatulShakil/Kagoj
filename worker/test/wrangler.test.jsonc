@@ -1,0 +1,9 @@
+// Test-only config: a local D1, no AI binding (providers are faked in tests).
+{
+  "name": "kagoj-ai-test",
+  "main": "../src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "kagoj-ai-test", "database_id": "local-test", "migrations_dir": "../migrations" }
+  ]
+}

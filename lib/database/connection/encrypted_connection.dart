@@ -42,4 +42,7 @@ void applyCipherKey(Database db, String hexKey) {
   // Fails with "file is not a database" if the key is wrong.
   db.select('SELECT count(*) FROM sqlite_master;');
   db.execute('PRAGMA journal_mode = WAL;');
+  // The UI isolate and the WorkManager isolate (AI queue) each hold a
+  // connection: wait for the other's write lock instead of failing.
+  db.execute('PRAGMA busy_timeout = 5000;');
 }

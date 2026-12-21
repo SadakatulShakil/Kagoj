@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app_database.dart';
+import '../enums.dart';
 import '../tables/reminders.dart';
 
 part 'reminders_dao.g.dart';
@@ -91,6 +92,66 @@ class RemindersDao extends DatabaseAccessor<AppDatabase>
           updatedAt: Value(_now),
         ),
       );
+
+  /// How long before a deadline an AI reminder notifies, and at what hour.
+  static const aiLeadTime = Duration(days: 3);
+  static const aiNotifyHour = 9;
+
+  /// Replaces the AI-made reminders of [paperId] (re-reads must not
+  /// duplicate them). Earlier AI reminders that aren't done are tombstoned;
+  /// user reminders are never touched. Dates in the past are skipped.
+  /// `remindAt` = [aiLeadTime] before the due date at [aiNotifyHour]:00, but
+  /// never earlier than an hour from now. Returns the stored rows (phase 8
+  /// schedules their notifications).
+  Future<List<Reminder>> replaceAiReminders(
+    String paperId,
+    List<({String title, DateTime dueDate, ReminderRepeat repeat})> items,
+  ) {
+    return transaction(() async {
+      final now = _now;
+      await (update(reminders)..where(
+            (r) =>
+                r.paperId.equals(paperId) &
+                r.source.equalsValue(ReminderSource.ai) &
+                r.isDone.equals(false) &
+                r.isDeleted.equals(false),
+          ))
+          .write(
+            RemindersCompanion(
+              isDeleted: const Value(true),
+              updatedAt: Value(now),
+            ),
+          );
+      final today = DateTime(now.year, now.month, now.day);
+      final stored = <Reminder>[];
+      for (final item in items) {
+        final due = DateTime(
+          item.dueDate.year,
+          item.dueDate.month,
+          item.dueDate.day,
+          aiNotifyHour,
+        );
+        if (due.isBefore(today)) continue;
+        final preferred = due.subtract(aiLeadTime);
+        final earliest = now.add(const Duration(hours: 1));
+        stored.add(
+          await upsert(
+            RemindersCompanion(
+              paperId: Value(paperId),
+              title: Value(item.title),
+              dueAt: Value(due),
+              remindAt: Value(
+                preferred.isBefore(earliest) ? earliest : preferred,
+              ),
+              repeat: Value(item.repeat),
+              source: const Value(ReminderSource.ai),
+            ),
+          ),
+        );
+      }
+      return stored;
+    });
+  }
 
   /// Smallest unused positive id above the current max (fits in int32).
   Future<int> _nextNotificationId() async {

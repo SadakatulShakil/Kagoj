@@ -23,6 +23,12 @@ class DbKeyStore {
     return (hexKey: key, created: true);
   }
 
+  /// The existing key, or null. Never creates one (background isolates).
+  Future<String?> read() async {
+    final existing = await _prefs.readSecure(_keyName);
+    return existing != null && existing.length == 64 ? existing : null;
+  }
+
   /// Used by "delete all data".
   Future<void> destroy() => _prefs.deleteSecure(_keyName);
 

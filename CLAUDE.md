@@ -2,9 +2,11 @@
 
 AI paper/document organizer for Bangladeshi smartphone users. The user snaps or
 shares any paper (bill, ticket, NID, warranty, receipt, school notice, deed);
-Gemini extracts structured data; the app creates reminders, keeps an encrypted
+our AI proxy extracts structured data; the app creates reminders, keeps an encrypted
 searchable vault, and answers questions about the user's papers.
-Offline-first. **No own backend** — Firebase + the user's Google Drive only.
+Offline-first. **Minimal backend**: Firebase (Anonymous auth, Remote Config, Crashlytics),
+one Cloudflare Worker AI proxy (`/worker`), and the user's Google Drive. Papers live on
+the phone; the Worker never stores images.
 
 - App name: Kagoj (কাগজ) · Package id: `com.xpresolab.kagoj` (final — do not rename) · Publisher: Xpreso Lab
 - Android first; iOS must compile but purchase flows are tuned for Google Play.
@@ -22,7 +24,7 @@ Offline-first. **No own backend** — Firebase + the user's Google Drive only.
 ## Adaptations of the foundation skill
 | Skill subsystem | Kagoj |
 |---|---|
-| ApiClient (REST/401) | Replace with `AiClient` around `firebase_ai`: maps offline / 429 quota / safety block / invalid JSON; primary + fallback model names from Remote Config |
+| ApiClient (REST/401) | Replace with `AiClient` (`lib/core/ai/`); implementation `WorkerAiProvider` POSTs to the Worker with the Firebase ID token (401 → one forced refresh) and maps Worker error codes to `AppException`s. The model is chosen server-side |
 | Prefs + auth | Keep `UserPrefService`. Firebase **Anonymous** auth by default; Google Sign-In only when user enables Drive sync |
 | Notifications | **Local only** (reminders). Keep channels + manifest meta-data fix. No FCM in v1 |
 | Location | Skip |
@@ -41,30 +43,77 @@ Offline-first. **No own backend** — Firebase + the user's Google Drive only.
 1. **core/**: theme, fonts, ResponsiveLayout, errors/Result, network controller, update service, shared state widgets
 2. **database/**: tables `papers`, `paper_fields`, `reminders`, `ai_jobs`, `quota_ledger` + FTS index
 3. **splash + onboarding**: update gate, language choice, privacy promise, notification-permission rationale
-4. **capture**: camera, gallery, PDF, receive share intents (WhatsApp/gallery); compress (~1024px) → save → enqueue
-5. **ai_queue**: worker on connectivity change + WorkManager; exponential backoff; states
-   `pending → processing → done | failed | waitingQuota`; strict JSON schema validation;
-   on failure keep paper + offer manual entry
+4. **capture**: camera (ML Kit document scanner on Android), gallery, PDF, receive share intents (WhatsApp/gallery; Android only for now, iOS Share Extension deferred); store 2048px JPEG q85 for viewing → save → enqueue. The ~1024px / ~150 KB copy for AI is made at send time by `AiImagePreparer` (PDF → page 1 rendered)
+5. **ai_queue** ✅: `AiClient`/`WorkerAiProvider`/`AiImagePreparer`, `/worker`, and
+   `features/ai_queue/` (processor, runner, WorkManager, `AiQueueService`, manual entry) —
+   rules in "AI queue" below
 6. **vault (home)**: grid/list, filter by type, search
 7. **paper_detail**: zoomable viewer, editable fields, per-paper reminders
 8. **reminders**: upcoming list; reschedule after reboot
-9. **ask**: answer from local DB first (offline); Gemini only when local data can't answer
+9. **ask**: answer from local DB first (offline); AI (a new Worker task) only when local data can't answer
 10. **premium**: `in_app_purchase` subs (monthly/yearly), paywall at 21st paper/month,
-    restore purchases; monthly counter in Firestore (increment-only security rules)
+    restore purchases; the monthly counter lives in the Worker's D1 (`quota_usage`);
+    premium = a row in D1 `entitlements` written by a verified purchase (Worker endpoint)
 11. **sync**: encrypted backup to Google Drive appDataFolder (`drive.appdata` scope), restore, per-record merge by `updatedAt`
 12. **settings**: language, theme, app lock (biometric/PIN), export, delete-all-data, privacy policy
-13. Platform config, `firestore.rules`, Remote Config template, unit tests (parser, quota, queue, merge)
-14. `SETUP_GUIDE.md`: Firebase project, AI Logic + App Check (Play Integrity), Remote Config,
-    Cloud Billing + Gemini spend cap + budget alerts, Play Console subscription products,
-    license testers, purchase testing
+13. Platform config, Remote Config template, unit tests (parser, quota, queue, merge)
+14. `SETUP_GUIDE.md` (start from `docs/firebase_setup_phase5.md`): Firebase project,
+    Remote Config, Cloudflare Worker + D1 + Workers AI plan + spend alerts, Play Console
+    subscription products, license testers, purchase testing
+
+## AI queue (phase 5)
+- `AiJobProcessor` handles one job; `AiQueueRunner.drain()` loops it (one drain per isolate).
+  Both are pure Dart and shared by the UI isolate (`AiQueueService`) and the WorkManager
+  isolate (`background_entry.dart`, Android only; iOS drains while the app is open).
+- Two isolates = two SQLite connections: jobs are taken with `AiJobsDao.claimNext()` (UPDATE
+  … WHERE status = pending), `resetStaleProcessing` only touches jobs idle ≥ 3 min,
+  `busy_timeout` is 5 s, and the UI calls `markTablesUpdated` on resume (drift streams don't
+  see the other isolate's writes). The background opens the DB with `allowNewKey: false` —
+  never create a key (and move the DB aside) outside the UI isolate.
+- Outcomes: success → `applyAiRead` (type only if `other`, title only if empty, amount/date
+  only if unset, user-edited fields win) + `replaceAiReminders` (3 days before at 09:00,
+  past dates skipped, user reminders untouched) + local quota ledger → `done`.
+  `quota_user` → this and all pending jobs `waitingQuota` until `retryAt`; `quota_service` →
+  this job until `retryAt` (or +1 h); offline / AI off → `defer` (no attempt used);
+  network/auth/invalid JSON → backoff 30 s…6 h, `failed` after 6 attempts; safety /
+  rejected / missing file → `failed` at once. Due `waitingQuota` jobs are released at the
+  start of every drain; upgrade (phase 10) calls `releaseWaitingQuota()`.
+- `failed` papers show "Try again" (`AiQueueService.retry`) and "Fill in yourself"
+  (`/paper/:id/manual`, saves user-edited fields + a user reminder and `cancel`s the job →
+  `ai_status = none`). The manual entry page is TEMPORARY until phase 7's detail screen.
+- Reminder notifications are not scheduled yet (phase 8 uses `RemindersDao.allActive()`).
+- Build pins: Kotlin plugin 2.3.21 (firebase-auth 25 ships Kotlin 2.4 metadata), jvmTarget in
+  `kotlin { compilerOptions }`; `workmanager_android` 0.9.2 + `workmanager_platform_interface`
+  0.9.3 pinned for Flutter 3.35 — unpin with a Flutter ≥ 3.38 upgrade (workmanager 0.10.x).
 
 ## AI + cost rules
-- Model: Gemini Flash-Lite via Firebase AI Logic (Gemini Developer API), name in Remote Config.
-- **Paid tier only for real user data** — free-tier inputs may be used to improve Google
-  products; use free tier only with dummy documents during development.
-- Force JSON output, set `maxOutputTokens`, downscale images before sending.
-- Free plan: 20 AI-read papers/month. Over limit → paper saved and searchable,
-  marked "AI reading waiting", processed on the 1st or immediately after upgrade.
-  User's own data is never behind the paywall.
-- Remote Config kill switch: `ai_enabled`, `free_monthly_quota`, `ai_model_primary`, `ai_model_fallback`.
-- Prescriptions: store/find only, no medical interpretation. App rated 18+ (Gemini API terms).
+- **All AI goes through the Cloudflare Worker** (`/worker`, TypeScript + Wrangler). The app
+  never holds a model API key and never sends prompt text — only `task` (`read_paper`),
+  `paperId`, `locale` and base64 image(s). Prompt, JSON schema, model and quota live in the
+  Worker; bump `PROMPT_VERSION` in `worker/src/prompt.ts` when they change.
+- Worker request flow: verify Firebase ID token (Google JWKS, `aud`/`iss` = `kagoj-64762`)
+  → `AI_ENABLED` → validate body → reserve a quota slot in D1 → provider → validate result →
+  log usage. A failed read releases its slot; re-reading a counted paper is free.
+- Provider switch: `AI_PROVIDER` var — `workers-ai` (default; `WORKERS_AI_MODEL`, currently
+  `@cf/google/gemma-4-26b-a4b-it`, schema in the prompt) or `claude` (`claude-haiku-5-5`,
+  structured output, `ANTHROPIC_API_KEY` as a wrangler secret). Both validate with the same
+  zod schema (`worker/src/schema.ts`); enum values mirror `lib/database/enums.dart`.
+- Error contract (`worker/src/errors.ts` ↔ `WorkerAiProvider.mapError`): `unauthenticated`
+  401 → `AuthException`; `quota_user` 429 / `quota_service` 503 (incl. the Workers AI daily
+  free neuron limit) → `QuotaExceededException` (+`retryAt`) = "AI reading waiting";
+  `ai_disabled` → `AiDisabledException`; `safety_blocked` → `AiSafetyBlockedException`;
+  `invalid_ai_response` → `InvalidAiResponseException`; `bad_request`/`too_large` →
+  `ValidationException('error.ai_rejected')`; anything else → `NetworkException`.
+  Change both sides together.
+- Cost: every request is logged (Workers Logs line + D1 `ai_requests`: tokens, neurons,
+  est. USD, outcome). Send one page by default (`MAX_IMAGES`), ~1024px, ~150 KB.
+- Privacy: the Worker stores no images. Only use providers that don't train on API inputs.
+- Free plan: 20 AI-read papers/month (Worker `FREE_MONTHLY_QUOTA`, Asia/Dhaka month).
+  Over limit → paper saved and searchable, marked "AI reading waiting", processed on the 1st
+  or immediately after upgrade. User's own data is never behind the paywall.
+- Remote Config (app): `ai_enabled`, `ai_proxy_url`, `ai_image_long_side`,
+  `ai_image_target_kb`, `ai_timeout_seconds`, `free_monthly_quota` (display only),
+  `min_supported_version`. Worker vars in `worker/wrangler.jsonc`.
+- Worker checks: `cd worker && npm run typecheck && npm test` (plain vitest; D1 via
+  wrangler's local platform proxy). Never deploy from Claude — the user runs `wrangler deploy`.
+- Prescriptions: store/find only, no medical interpretation. App rated 18+.

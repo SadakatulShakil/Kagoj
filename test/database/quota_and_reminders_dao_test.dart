@@ -145,4 +145,63 @@ void main() {
       expect(mine.map((r) => r.title), ['mine']);
     });
   });
+
+  group('replaceAiReminders', () {
+    test(
+      'skips past dates, notifies 3 days before at 09:00, replaces on re-read',
+      () async {
+        final id = await db.papersDao.createPaper(samplePaper());
+        final userReminder = await db.remindersDao.upsert(
+          RemindersCompanion(
+            paperId: Value(id),
+            title: const Value('mine'),
+            dueAt: Value(DateTime(2027, 1, 5)),
+            remindAt: Value(DateTime(2027, 1, 5)),
+          ),
+        );
+
+        final first = await db.remindersDao.replaceAiReminders(id, [
+          (
+            title: 'Pay bill',
+            dueDate: DateTime(2026, 12, 28),
+            repeat: ReminderRepeat.monthly,
+          ),
+          (
+            title: 'Old',
+            dueDate: DateTime(2026, 11, 1),
+            repeat: ReminderRepeat.none,
+          ),
+          (
+            title: 'Tomorrow',
+            dueDate: DateTime(2026, 12, 21),
+            repeat: ReminderRepeat.none,
+          ),
+        ]);
+        expect(first.map((r) => r.title), ['Pay bill', 'Tomorrow']);
+        expect(first[0].dueAt, DateTime(2026, 12, 28, 9));
+        expect(first[0].remindAt, DateTime(2026, 12, 25, 9));
+        expect(first[0].source, ReminderSource.ai);
+        expect(first[0].repeat, ReminderRepeat.monthly);
+        // Lead time would be in the past: at least an hour from now.
+        expect(first[1].remindAt, DateTime(2026, 12, 20, 11));
+
+        await db.remindersDao.replaceAiReminders(id, [
+          (
+            title: 'Pay bill',
+            dueDate: DateTime(2026, 12, 28),
+            repeat: ReminderRepeat.monthly,
+          ),
+        ]);
+        final active = await db.remindersDao.allActive();
+        expect(
+          active.map((r) => r.title).toList()..sort(),
+          ['Pay bill', 'mine'],
+        );
+        expect(
+          (await db.remindersDao.getById(userReminder.id))!.isDeleted,
+          isFalse,
+        );
+      },
+    );
+  });
 }
