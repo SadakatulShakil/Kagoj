@@ -22,6 +22,15 @@ class UserPrefService {
   static const _kPremiumProduct = 'premium_product';
   static const _kPremiumVerifyPending = 'premium_verify_pending';
   static const _kQuotaSheetMonth = 'quota_sheet_month';
+  static const _kLockEnabled = 'lock_enabled';
+  static const _kLockBiometric = 'lock_biometric';
+  static const _kLockDelay = 'lock_delay_seconds';
+  static const _kLockFailed = 'lock_failed_count';
+  static const _kLockUntil = 'lock_blocked_until';
+  static const _kLockPinLength = 'lock_pin_length';
+
+  /// Secure-storage key of the app-lock PIN hash (`PinHasher`).
+  static const lockPinKey = 'app_lock_pin';
 
   SharedPreferences? _prefs;
   FlutterSecureStorage _secure = const FlutterSecureStorage(
@@ -109,6 +118,39 @@ class UserPrefService {
   String? get quotaSheetMonth => _p.getString(_kQuotaSheetMonth);
   Future<void> setQuotaSheetMonth(String month) =>
       _p.setString(_kQuotaSheetMonth, month);
+
+  // ── App lock ─────────────────────────────────────────────────────────────
+  bool get lockEnabled => _p.getBool(_kLockEnabled) ?? false;
+  Future<void> setLockEnabled(bool value) => _p.setBool(_kLockEnabled, value);
+
+  bool get lockBiometric => _p.getBool(_kLockBiometric) ?? false;
+  Future<void> setLockBiometric(bool value) =>
+      _p.setBool(_kLockBiometric, value);
+
+  /// Digits in the PIN (the lock screen checks once that many are typed).
+  int get lockPinLength => _p.getInt(_kLockPinLength) ?? 4;
+  Future<void> setLockPinLength(int value) => _p.setInt(_kLockPinLength, value);
+
+  /// Time away before the app locks again; 0 = immediately.
+  int get lockDelaySeconds => _p.getInt(_kLockDelay) ?? 30;
+  Future<void> setLockDelaySeconds(int value) => _p.setInt(_kLockDelay, value);
+
+  /// Wrong PINs in a row (kept across restarts, so killing the app doesn't
+  /// reset the wait).
+  int get lockFailedCount => _p.getInt(_kLockFailed) ?? 0;
+  DateTime? get lockBlockedUntil {
+    final v = _p.getInt(_kLockUntil);
+    return v == null ? null : DateTime.fromMillisecondsSinceEpoch(v);
+  }
+
+  Future<void> setLockFailures(int count, DateTime? blockedUntil) async {
+    await _p.setInt(_kLockFailed, count);
+    if (blockedUntil == null) {
+      await _p.remove(_kLockUntil);
+    } else {
+      await _p.setInt(_kLockUntil, blockedUntil.millisecondsSinceEpoch);
+    }
+  }
 
   // ── Secure values ────────────────────────────────────────────────────────
   Future<String?> readSecure(String key) => _secure.read(key: key);

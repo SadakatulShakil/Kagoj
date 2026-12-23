@@ -89,7 +89,26 @@ the phone; the Worker never stores images.
     `entitlements` (migration `0004_premium.sql`); premium fair use
     `PREMIUM_MONTHLY_READS` / `PREMIUM_MONTHLY_ASKS` = 300. iOS: compiles, "coming soon"
 11. **sync**: encrypted backup to Google Drive appDataFolder (`drive.appdata` scope), restore, per-record merge by `updatedAt`
-12. **settings**: language, theme, app lock (biometric/PIN), export, delete-all-data, privacy policy
+12. **settings** ✅: `/settings` (vault app bar ⚙️, last icon): language, theme, app lock,
+    Premium row, notification status, "Ask AI" consent, export, delete all, privacy
+    (`/privacy`, in-app policy in bn + en; Remote Config `privacy_policy_url` links a web
+    copy), licenses, version. **App lock** (`lib/core/security/`): `AppLockService` (UI
+    isolate, registered before `runApp`), PIN 4–6 digits as PBKDF2-SHA256 in secure
+    storage (`PinHasher`, off the UI isolate), optional `local_auth` biometrics
+    (`BiometricGateway`; `biometricOnly`, PIN is the fallback), lock at launch and after
+    0/30/60/300 s away; 5 wrong PINs → 30 s wait, doubling (max 1 h), persisted. `LockGate`
+    in `KagojApp.builder` covers every route; it sits above the Navigator, so **no
+    Tooltip/TextField/Overlay widgets on the lock screen**. Back while locked leaves the app.
+    Android `FLAG_SECURE` via `MainActivity` channel `kagoj/secure_window` while on.
+    Camera/pickers/share go through `AppLockService.away()` so returning doesn't lock.
+    No PIN recovery (clear app data). Android: `MainActivity` is a
+    `FlutterFragmentActivity`, window themes are AppCompat (+ `androidx.appcompat`), else
+    `local_auth` crashes on Android ≤ 8. **Export** (`ExportService`): one unencrypted ZIP
+    (README, `papers.csv` with BOM + formula-injection guard, `papers.json`, original files,
+    no thumbs) shared via `share_plus`; old ZIPs removed on the next export. **Delete all**
+    (`DataWipeService`): DB emptied *in place* (`secure_delete` + `VACUUM`; not closed — the
+    app holds it), paper files, exports, PIN, prefs, then hooks (lock, theme, reminder sync,
+    premium re-check) → onboarding. Keeps the Firebase anonymous uid (quota + Premium)
 13. Platform config, Remote Config template, unit tests (parser, quota, queue, merge)
 14. `SETUP_GUIDE.md` (start from `docs/firebase_setup_phase5.md`): Firebase project,
     Remote Config, Cloudflare Worker + D1 + Workers AI plan + spend alerts, Play Console

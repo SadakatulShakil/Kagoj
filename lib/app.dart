@@ -8,6 +8,7 @@ import 'core/theme/app_fonts.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/widgets/state_views.dart';
+import 'features/settings/presentation/pages/lock_screen.dart';
 import 'routes/app_pages.dart';
 import 'routes/app_routes.dart';
 
@@ -65,11 +66,13 @@ class KagojApp extends StatelessWidget {
           initialRoute: initialRoute,
           builder: (context, child) => DefaultTextStyle.merge(
             style: TextStyle(fontFamily: AppFonts.family),
-            child: Column(
-              children: [
-                const OfflineBanner(),
-                Expanded(child: child ?? const SizedBox.shrink()),
-              ],
+            child: LockGate(
+              child: Column(
+                children: [
+                  const OfflineBanner(),
+                  Expanded(child: child ?? const SizedBox.shrink()),
+                ],
+              ),
             ),
           ),
         );

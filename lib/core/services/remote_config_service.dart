@@ -62,6 +62,7 @@ class RemoteConfigService {
   static const kFreeMonthlyAsks = 'free_monthly_asks';
   static const kPremiumEnabled = 'premium_enabled';
   static const kMinSupportedVersion = 'min_supported_version';
+  static const kPrivacyPolicyUrl = 'privacy_policy_url';
 
   static const defaults = AiConfig();
 
@@ -76,6 +77,7 @@ class RemoteConfigService {
     kFreeMonthlyAsks: 30,
     kPremiumEnabled: true,
     kMinSupportedVersion: '1.0.0',
+    kPrivacyPolicyUrl: '',
   };
 
   FirebaseRemoteConfig? _rc;
@@ -119,6 +121,16 @@ class RemoteConfigService {
     } catch (e) {
       debugPrint('RemoteConfigService.ai: $e');
       return defaults;
+    }
+  }
+
+  /// Web copy of the privacy policy (Settings links to it when set; the
+  /// in-app page is always there).
+  String get privacyUrl {
+    try {
+      return _rc?.getString(kPrivacyPolicyUrl).trim() ?? '';
+    } catch (_) {
+      return '';
     }
   }
 

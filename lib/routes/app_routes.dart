@@ -11,6 +11,11 @@ abstract final class AppRoutes {
   /// Kagoj Premium: plans, buy / restore, subscription (phase 10).
   static const premium = '/premium';
 
+  /// Settings (phase 12), app-lock PIN setup, privacy policy.
+  static const settings = '/settings';
+  static const lockSetup = '/settings/lock';
+  static const privacy = '/privacy';
+
   /// Upcoming reminders across all papers.
   static const reminders = '/reminders';
 

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/security/app_lock_service.dart';
 import '../data/capture_repository.dart';
 import '../models/capture_source.dart';
 
@@ -38,7 +39,7 @@ class CapturePickers {
       ),
     );
     try {
-      final result = await scanner.scanDocument();
+      final result = await AppLockService.away(scanner.scanDocument);
       final images = result.images ?? const <String>[];
       return Future.wait(
         images.map((p) => CaptureSource.fromFile(p, CaptureOrigin.scan)),
@@ -55,7 +56,9 @@ class CapturePickers {
 
   /// One photo from the system camera.
   Future<List<CaptureSource>> camera() async {
-    final shot = await _imagePicker.pickImage(source: ImageSource.camera);
+    final shot = await AppLockService.away(
+      () => _imagePicker.pickImage(source: ImageSource.camera),
+    );
     if (shot == null) return const [];
     return [await CaptureSource.fromFile(shot.path, CaptureOrigin.camera)];
   }
@@ -64,9 +67,11 @@ class CapturePickers {
   Future<List<CaptureSource>> gallery({
     int maxPages = CaptureLimits.maxPages,
   }) async {
-    final picked = await _imagePicker.pickMultiImage(
-      // image_picker requires limit ≥ 2 when set.
-      limit: max(2, maxPages),
+    final picked = await AppLockService.away(
+      () => _imagePicker.pickMultiImage(
+        // image_picker requires limit ≥ 2 when set.
+        limit: max(2, maxPages),
+      ),
     );
     return Future.wait(
       picked.map((x) => CaptureSource.fromFile(x.path, CaptureOrigin.gallery)),
@@ -75,9 +80,11 @@ class CapturePickers {
 
   /// One PDF.
   Future<List<CaptureSource>> pdf() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf'],
+    final result = await AppLockService.away(
+      () => FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      ),
     );
     final path = result?.files.single.path;
     if (path == null) return const [];

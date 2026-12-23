@@ -12,6 +12,10 @@ import '../features/premium/domen/binding/premium_binding.dart';
 import '../features/premium/presentation/pages/premium_page.dart';
 import '../features/reminders/domen/binding/reminders_binding.dart';
 import '../features/reminders/presentation/pages/reminders_page.dart';
+import '../features/settings/domen/binding/settings_binding.dart';
+import '../features/settings/presentation/pages/app_lock_setup_page.dart';
+import '../features/settings/presentation/pages/privacy_policy_page.dart';
+import '../features/settings/presentation/pages/settings_page.dart';
 import '../features/splash/domen/binding/splash_binding.dart';
 import '../features/splash/presentation/pages/splash_page.dart';
 import '../features/vault/domen/binding/vault_binding.dart';
@@ -61,6 +65,20 @@ abstract final class AppPages {
       name: AppRoutes.premium,
       page: () => const PremiumPage(),
       binding: PremiumBinding(),
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.settings,
+      page: () => const SettingsPage(),
+      binding: SettingsBinding(),
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.lockSetup,
+      page: () => const AppLockSetupPage(),
+      binding: AppLockSetupBinding(),
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.privacy,
+      page: () => const PrivacyPolicyPage(),
     ),
     GetPage<dynamic>(
       name: AppRoutes.reminders,

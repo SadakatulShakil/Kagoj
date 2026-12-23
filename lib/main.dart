@@ -15,6 +15,7 @@ import 'core/network/network_controller.dart';
 import 'core/premium/premium_api.dart';
 import 'core/premium/premium_service.dart';
 import 'core/premium/store_gateway.dart';
+import 'core/security/app_lock_service.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/file_storage_service.dart';
 import 'core/services/remote_config_service.dart';
@@ -52,6 +53,8 @@ void main() {
       initializeDateFormatting('en'),
     ]);
     Get.put(LocaleController(), permanent: true);
+    // Before the first frame: a locked app never shows its content.
+    Get.put(AppLockService(), permanent: true);
     Get.put(ThemeController(), permanent: true);
     final network = Get.put(NetworkController(), permanent: true);
     // The Worker picks the model; config + token are read per call.

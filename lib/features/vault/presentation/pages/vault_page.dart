@@ -65,6 +65,12 @@ class VaultPage extends StatelessWidget {
               ),
             );
           }),
+          IconButton(
+            key: const Key('vault_settings'),
+            tooltip: 'settings.title'.tr,
+            onPressed: () => Get.toNamed<void>(AppRoutes.settings),
+            icon: const Icon(Icons.settings_outlined),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(

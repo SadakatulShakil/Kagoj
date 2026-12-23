@@ -336,6 +336,124 @@ class AppTranslations extends Translations {
     'premium.err_verify_later':
         'কেনা হয়েছে, কিন্তু এখন যাচাই করা যায়নি। ইন্টারনেট পেলে অ্যাপ আবার যাচাই করবে।',
     'premium.err_not_active': 'এই সাবস্ক্রিপশনের মেয়াদ শেষ বা এটি স্থগিত আছে।',
+    // Settings (phase 12)
+    'settings.title': 'সেটিংস',
+    'settings.appearance': 'দেখতে কেমন',
+    'settings.language': 'ভাষা',
+    'settings.theme': 'থিম',
+    'settings.theme_system': 'ফোনের মতো',
+    'settings.theme_light': 'লাইট',
+    'settings.theme_dark': 'ডার্ক',
+    'settings.security': 'নিরাপত্তা',
+    'settings.lock': 'অ্যাপ লক',
+    'settings.lock_sub': 'খুলতে পিন বা আঙুলের ছাপ লাগবে',
+    'settings.change_pin': 'পিন বদলান',
+    'settings.biometric': 'আঙুলের ছাপ / ফেস দিয়ে খোলা',
+    'settings.lock_after': 'লক হবে',
+    'settings.lock_now': 'সাথে সাথে',
+    'settings.lock_seconds': '@n সেকেন্ড পর',
+    'settings.lock_minutes': '@n মিনিট পর',
+    'settings.premium': 'প্রিমিয়াম',
+    'settings.premium_active': 'কাগজ প্রিমিয়াম চালু',
+    'settings.premium_free': 'ফ্রি প্ল্যান',
+    'settings.premium_sub': 'বেশি AI রিডিং ও প্রশ্ন',
+    'settings.notifications': 'নোটিফিকেশন',
+    'settings.notifications_reminders': 'রিমাইন্ডার নোটিফিকেশন',
+    'settings.notif_on': 'চালু আছে',
+    'settings.notif_off': 'বন্ধ — রিমাইন্ডার আসবে না। চালু করতে চাপুন',
+    'settings.ai': 'AI',
+    'settings.ask_consent': '“AI-কে জিজ্ঞেস করুন”-এ তথ্য পাঠানোর অনুমতি',
+    'settings.ask_consent_sub':
+        'বন্ধ করলে পরের বার AI-কে জিজ্ঞেস করার আগে আবার অনুমতি চাওয়া হবে',
+    'settings.data': 'আপনার তথ্য',
+    'settings.export': 'তথ্য এক্সপোর্ট',
+    'settings.export_sub': 'সব কাগজ ও তথ্য একটি ZIP ফাইলে',
+    'settings.export_body':
+        'সব কাগজের মূল ছবি/PDF, একটি স্প্রেডশিট (CSV) আর পুরো তথ্য (JSON) একটি ZIP ফাইলে তৈরি হবে। এরপর Drive, Files বা অন্য কোথাও সেভ বা পাঠাতে পারবেন।',
+    'settings.export_warning':
+        'এই ফাইল এনক্রিপ্ট করা নয় — যার কাছে ফাইলটি যাবে সে সব দেখতে পারবে। নিরাপদ জায়গায় রাখুন।',
+    'settings.export_go': 'এক্সপোর্ট করুন',
+    'settings.export_again': 'আবার শেয়ার করুন',
+    'settings.export_progress': '@done / @totalটি কাগজ…',
+    'settings.export_done': '@papersটি কাগজ, @filesটি ফাইল তৈরি হয়েছে',
+    'settings.export_failed': 'এক্সপোর্ট করা যায়নি। আবার চেষ্টা করুন।',
+    'settings.delete_all': 'সব তথ্য মুছে ফেলুন',
+    'settings.delete_all_sub': 'এই ফোন থেকে সব কাগজ, রিমাইন্ডার ও সেটিংস',
+    'settings.delete_title': 'সব তথ্য মুছে ফেলবেন?',
+    'settings.delete_body':
+        'সব কাগজ, ছবি, পড়া তথ্য, রিমাইন্ডার, অ্যাপ লক ও সেটিংস এই ফোন থেকে স্থায়ীভাবে মুছে যাবে। এটা ফেরানো যাবে না। দরকার হলে আগে এক্সপোর্ট করে নিন।',
+    'settings.delete_kept':
+        'যা থাকবে: এ মাসে কতটি AI রিডিং হয়েছে তার হিসাব আর প্রিমিয়াম সাবস্ক্রিপশন (আমাদের সার্ভারে, আপনার নাম-পরিচয় ছাড়া) — কোনো কাগজ বা তথ্য নয়।',
+    'settings.delete_type': 'নিশ্চিত করতে লিখুন: মুছুন',
+    'settings.delete_go': 'সব মুছে ফেলুন',
+    'settings.delete_failed':
+        'সবকিছু মোছা যায়নি। অ্যাপ বন্ধ করে আবার খুলে চেষ্টা করুন।',
+    'settings.about': 'অ্যাপ সম্পর্কে',
+    'settings.privacy': 'গোপনীয়তা নীতি',
+    'settings.licenses': 'ওপেন সোর্স লাইসেন্স',
+    'settings.version': 'ভার্সন',
+    // App lock
+    'lock.title': 'পিন দিন',
+    'lock.wrong': 'ভুল পিন',
+    'lock.wait': 'অনেকবার ভুল হয়েছে। @s সেকেন্ড পর আবার চেষ্টা করুন।',
+    'lock.use_biometric': 'আঙুলের ছাপ দিয়ে খুলুন',
+    'lock.biometric_reason': 'কাগজ খুলতে আঙুলের ছাপ দিন',
+    'lock.backspace': 'মুছুন',
+    'lock_setup.title': 'অ্যাপ লক',
+    'lock_setup.current': 'বর্তমান পিন দিন',
+    'lock_setup.create': 'নতুন পিন দিন',
+    'lock_setup.confirm': 'পিনটি আবার দিন',
+    'lock_setup.hint': '৪ থেকে ৬ সংখ্যা',
+    'lock_setup.mismatch': 'দুটি পিন মেলেনি — আবার দিন',
+    'lock_setup.warning':
+        'পিন ভুলে গেলে ফেরত পাওয়ার উপায় নেই। তখন ফোনের সেটিংসে গিয়ে অ্যাপের ডেটা মুছতে হবে, এতে সব কাগজও মুছে যাবে।',
+    // Export file
+    'export.col_title': 'শিরোনাম',
+    'export.col_type': 'ধরন',
+    'export.col_issuer': 'প্রতিষ্ঠান',
+    'export.col_date': 'তারিখ',
+    'export.col_amount': 'টাকা',
+    'export.col_currency': 'মুদ্রা',
+    'export.col_favorite': 'প্রিয়',
+    'export.col_fields': 'তথ্য',
+    'export.col_added': 'যোগ করা হয়েছে',
+    'export.col_folder': 'ফোল্ডার',
+    'export.readme':
+        'কাগজ অ্যাপ থেকে এক্সপোর্ট।\npapers.csv — স্প্রেডশিট (Excel / Google Sheets)।\npapers.json — সব তথ্য ও রিমাইন্ডার।\npapers/ — প্রতিটি কাগজের মূল ছবি বা PDF।\nএই ফাইল এনক্রিপ্ট করা নয়।',
+    // Privacy policy
+    'policy.intro':
+        'কাগজ (Xpreso Lab) আপনার কাগজপত্র আপনার ফোনেই রাখে। এখানে সহজ ভাষায় লেখা আছে কোন তথ্য কোথায় যায় আর কেন। আমরা কোনো তথ্য বিক্রি করি না, বিজ্ঞাপন দেখাই না।',
+    'policy.device.title': 'আপনার ফোনে যা থাকে',
+    'policy.device.body':
+        'কাগজের ছবি ও PDF, সেগুলো থেকে পড়া তথ্য আর রিমাইন্ডার শুধু আপনার ফোনে থাকে, এনক্রিপ্ট করা ডেটাবেসে (SQLCipher)। চাবি থাকে ফোনের সুরক্ষিত স্টোরেজে। এগুলো আমাদের কাছে জমা হয় না।',
+    'policy.ai.title': 'AI দিয়ে কাগজ পড়া',
+    'policy.ai.body':
+        'কাগজ AI দিয়ে পড়ার সময় একটি পাতার ছোট কপি (প্রায় ১০২৪ পিক্সেল) এনক্রিপ্টেড সংযোগে আমাদের সার্ভারে (Cloudflare) যায়, সেখান থেকে AI সেবায় (Cloudflare Workers AI বা Anthropic) পাঠানো হয় এবং ফলাফল ফেরত আসে। আমরা ছবি জমা রাখি না; শুধু ব্যবহারের হিসাব রাখি (সময়, আকার, ফলাফল — ছবি বা লেখা নয়)। যে AI সেবা ব্যবহার করি তারা এই তথ্য দিয়ে মডেল ট্রেনিং করে না। চাইলে AI ছাড়াই নিজে তথ্য লিখতে পারেন।',
+    'policy.ask.title': '“AI-কে জিজ্ঞেস করুন”',
+    'policy.ask.body':
+        'ফোনেই উত্তর পাওয়া গেলে কিছুই পাঠানো হয় না। আপনি নিজে “AI-কে জিজ্ঞেস করুন” চাপলে এবং অনুমতি দিলে শুধু আপনার প্রশ্ন আর সংশ্লিষ্ট সর্বোচ্চ ৮টি কাগজের লেখা সারাংশ যায়। ছবি যায় না, প্রেসক্রিপশন কখনো যায় না, আর আইডি-জাতীয় নম্বরের শুধু শেষ ৪ সংখ্যা দেখানো হয়। অনুমতি সেটিংসে বন্ধ করা যায়।',
+    'policy.services.title': 'অ্যাপ চালাতে যা লাগে',
+    'policy.services.body':
+        'Google Firebase দিয়ে একটি বেনামি আইডি তৈরি হয় (নাম, ইমেইল বা ফোন নম্বর ছাড়া)। এই আইডির সাথে মাসে কতটি AI রিডিং/প্রশ্ন হলো তার হিসাব আমাদের সার্ভারে থাকে। অ্যাপ ক্র্যাশ করলে ত্রুটির তথ্য (ফোনের মডেল, অ্যান্ড্রয়েড ভার্সন, অ্যাপ ভার্সন) Firebase Crashlytics-এ যায়। রিমাইন্ডার নোটিফিকেশন ফোনেই তৈরি হয়।',
+    'policy.purchases.title': 'প্রিমিয়াম কেনা',
+    'policy.purchases.body':
+        'পেমেন্ট পুরোপুরি Google Play করে। আমরা শুধু কেনাটি আসল কি না যাচাই করতে কেনার টোকেন, প্ল্যান আর মেয়াদ পাই — কার্ড বা পেমেন্টের তথ্য কখনো দেখি না।',
+    'policy.drive.title': 'Google Drive ব্যাকআপ',
+    'policy.drive.body':
+        'শিগগিরই আসছে: আপনি চালু করলে তবেই এনক্রিপ্ট করা ব্যাকআপ আপনার নিজের Google Drive-এর অ্যাপের গোপন ফোল্ডারে রাখা হবে। আমরা সেটা দেখতে পারি না।',
+    'policy.security.title': 'সুরক্ষা',
+    'policy.security.body':
+        'অ্যাপ লক (পিন / আঙুলের ছাপ) চালু করলে অ্যাপ খুলতে তা লাগবে এবং রিসেন্ট অ্যাপে অ্যাপের ছবি লুকানো থাকবে। এক্সপোর্ট করা ZIP ফাইল এনক্রিপ্ট করা নয়, তাই নিরাপদে রাখুন।',
+    'policy.delete.title': 'তথ্য মুছে ফেলা',
+    'policy.delete.body':
+        'যেকোনো কাগজ যেকোনো সময় মুছতে পারেন। সেটিংস → সব তথ্য মুছে ফেলুন দিলে ফোন থেকে সবকিছু মুছে যায়। সার্ভারে থাকা বেনামি ব্যবহারের হিসাব মুছতে চাইলে Google Play-তে কাগজ অ্যাপের পেজে দেওয়া ঠিকানায় যোগাযোগ করুন।',
+    'policy.age.title': 'বয়স',
+    'policy.age.body': 'কাগজ ১৮ বছর বা তার বেশি বয়সীদের জন্য।',
+    'policy.changes.title': 'নীতি বদলালে',
+    'policy.changes.body':
+        'এই নীতি বদলালে অ্যাপে আর Google Play পেজে জানানো হবে।',
+    'policy.updated': 'সর্বশেষ হালনাগাদ: ২৩ ডিসেম্বর ২০২৬',
+    'policy.open_web': 'ওয়েবে দেখুন',
     'reminder.channel_name': 'রিমাইন্ডার',
     'reminder.channel_desc':
         'বিল, মেয়াদ ও অন্যান্য শেষ তারিখের আগে মনে করিয়ে দেয়',
@@ -707,6 +825,125 @@ class AppTranslations extends Translations {
     'premium.err_verify_later':
         "Purchased, but it couldn't be verified right now. The app checks again when you're online.",
     'premium.err_not_active': 'This subscription has ended or is on hold.',
+    // Settings (phase 12)
+    'settings.title': 'Settings',
+    'settings.appearance': 'Appearance',
+    'settings.language': 'Language',
+    'settings.theme': 'Theme',
+    'settings.theme_system': 'Same as phone',
+    'settings.theme_light': 'Light',
+    'settings.theme_dark': 'Dark',
+    'settings.security': 'Security',
+    'settings.lock': 'App lock',
+    'settings.lock_sub': 'Ask for a PIN or fingerprint to open',
+    'settings.change_pin': 'Change PIN',
+    'settings.biometric': 'Unlock with fingerprint / face',
+    'settings.lock_after': 'Lock after',
+    'settings.lock_now': 'Immediately',
+    'settings.lock_seconds': '@n seconds',
+    'settings.lock_minutes': '@n minute(s)',
+    'settings.premium': 'Premium',
+    'settings.premium_active': 'Kagoj Premium is on',
+    'settings.premium_free': 'Free plan',
+    'settings.premium_sub': 'More AI reads and questions',
+    'settings.notifications': 'Notifications',
+    'settings.notifications_reminders': 'Reminder notifications',
+    'settings.notif_on': 'On',
+    'settings.notif_off': "Off — reminders won't arrive. Tap to turn on",
+    'settings.ai': 'AI',
+    'settings.ask_consent': 'Allow sending to “Ask AI”',
+    'settings.ask_consent_sub':
+        "If off, you'll be asked again before the next AI question",
+    'settings.data': 'Your data',
+    'settings.export': 'Export data',
+    'settings.export_sub': 'All papers and details in one ZIP file',
+    'settings.export_body':
+        'Creates one ZIP with every paper’s original photos/PDF, a spreadsheet (CSV) and all details (JSON). Then save or send it to Drive, Files or anywhere.',
+    'settings.export_warning':
+        'This file is not encrypted — anyone who gets it can see everything. Keep it somewhere safe.',
+    'settings.export_go': 'Export',
+    'settings.export_again': 'Share again',
+    'settings.export_progress': '@done / @total papers…',
+    'settings.export_done': '@papers paper(s), @files file(s) exported',
+    'settings.export_failed': "Couldn't export. Please try again.",
+    'settings.delete_all': 'Delete all data',
+    'settings.delete_all_sub':
+        'Every paper, reminder and setting on this phone',
+    'settings.delete_title': 'Delete all data?',
+    'settings.delete_body':
+        "All papers, photos, details, reminders, app lock and settings are permanently removed from this phone. This can't be undone. Export first if you need a copy.",
+    'settings.delete_kept':
+        "Kept: this month's AI-read count and any Premium subscription (on our server, without your name) — no papers or details.",
+    'settings.delete_type': 'Type DELETE to confirm',
+    'settings.delete_go': 'Delete everything',
+    'settings.delete_failed':
+        'Not everything could be deleted. Close and reopen the app, then try again.',
+    'settings.about': 'About',
+    'settings.privacy': 'Privacy policy',
+    'settings.licenses': 'Open-source licenses',
+    'settings.version': 'Version',
+    // App lock
+    'lock.title': 'Enter PIN',
+    'lock.wrong': 'Wrong PIN',
+    'lock.wait': 'Too many tries. Try again in @s seconds.',
+    'lock.use_biometric': 'Unlock with fingerprint',
+    'lock.biometric_reason': 'Unlock Kagoj',
+    'lock.backspace': 'Delete',
+    'lock_setup.title': 'App lock',
+    'lock_setup.current': 'Enter your current PIN',
+    'lock_setup.create': 'Choose a new PIN',
+    'lock_setup.confirm': 'Enter the PIN again',
+    'lock_setup.hint': '4 to 6 digits',
+    'lock_setup.mismatch': "The PINs didn't match — try again",
+    'lock_setup.warning':
+        "A forgotten PIN can't be recovered. You'd have to clear the app's data in phone settings, which deletes all papers too.",
+    // Export file
+    'export.col_title': 'Title',
+    'export.col_type': 'Type',
+    'export.col_issuer': 'Issuer',
+    'export.col_date': 'Date',
+    'export.col_amount': 'Amount',
+    'export.col_currency': 'Currency',
+    'export.col_favorite': 'Favourite',
+    'export.col_fields': 'Details',
+    'export.col_added': 'Added',
+    'export.col_folder': 'Folder',
+    'export.readme':
+        'Export from the Kagoj app.\npapers.csv — spreadsheet (Excel / Google Sheets).\npapers.json — all details and reminders.\npapers/ — each paper’s original photos or PDF.\nThis file is not encrypted.',
+    // Privacy policy
+    'policy.intro':
+        'Kagoj (Xpreso Lab) keeps your papers on your phone. This explains in plain words what goes where, and why. We never sell data and show no ads.',
+    'policy.device.title': 'What stays on your phone',
+    'policy.device.body':
+        "Paper photos and PDFs, the details read from them and your reminders stay on your phone in an encrypted database (SQLCipher), with its key in the phone's secure storage. We don't receive them.",
+    'policy.ai.title': 'AI reading',
+    'policy.ai.body':
+        "To read a paper with AI, a small copy of one page (about 1024 pixels) goes over an encrypted connection to our server (Cloudflare), which passes it to an AI service (Cloudflare Workers AI or Anthropic) and returns the result. We don't store the image; we keep only usage records (time, size, outcome — no image or text). The AI services we use don't train on this data. You can always fill in details yourself instead.",
+    'policy.ask.title': '“Ask AI”',
+    'policy.ask.body':
+        'Answers found on your phone send nothing. Only when you tap “Ask AI” and agree, your question and a text summary of up to 8 related papers are sent. No images, never prescriptions, and ID-like numbers show only their last 4 digits. You can withdraw this in Settings.',
+    'policy.services.title': 'What runs the app',
+    'policy.services.body':
+        "Google Firebase creates an anonymous ID (no name, email or phone number). Our server counts the month's AI reads/questions against it. If the app crashes, error details (phone model, Android version, app version) go to Firebase Crashlytics. Reminder notifications are created on the phone.",
+    'policy.purchases.title': 'Buying Premium',
+    'policy.purchases.body':
+        'Google Play handles payment. To check a purchase is real we receive only its token, plan and dates — never card or payment details.',
+    'policy.drive.title': 'Google Drive backup',
+    'policy.drive.body':
+        "Coming soon: only if you turn it on, an encrypted backup is kept in a private app folder in your own Google Drive. We can't see it.",
+    'policy.security.title': 'Security',
+    'policy.security.body':
+        "With app lock (PIN / fingerprint) on, opening the app needs it and the app's preview is hidden in Recents. An exported ZIP is not encrypted, so keep it safe.",
+    'policy.delete.title': 'Deleting data',
+    'policy.delete.body':
+        "Delete any paper at any time. Settings → Delete all data removes everything from the phone. To have the anonymous usage counts on our server removed, contact us at the address on Kagoj's Google Play page.",
+    'policy.age.title': 'Age',
+    'policy.age.body': 'Kagoj is for people aged 18 or over.',
+    'policy.changes.title': 'Changes',
+    'policy.changes.body':
+        "If this policy changes, we'll say so in the app and on the Google Play page.",
+    'policy.updated': 'Last updated: 23 December 2026',
+    'policy.open_web': 'View on the web',
     'reminder.channel_name': 'Reminders',
     'reminder.channel_desc': 'Before bills, expiries and other due dates',
     'reminder.notif_default_title': 'Paper reminder',

@@ -74,6 +74,7 @@ After that, **download google-services.json again** and replace
 | `ask_ai_enabled` | Boolean | `true` | Phase 9: the "Ask AI" button (local answers always work) |
 | `free_monthly_asks` | Number | `30` | Shown in the app only; the Worker enforces `FREE_MONTHLY_ASKS` |
 | `premium_enabled` | Boolean | `true` | Phase 10: show Premium offers (subscribers keep premium either way) |
+| `privacy_policy_url` | String | *(empty)* | Phase 12: public web copy of the privacy policy (Play Store needs one); Settings links to it when set |
 | `min_supported_version` | String | `1.0.0` | Older app versions must update |
 
 If you created `ai_model_primary`, `ai_model_fallback` or
