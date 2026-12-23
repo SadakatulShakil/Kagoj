@@ -235,6 +235,89 @@ void main() {
     });
   });
 
+  group('applyUserEdits', () {
+    test('updates, inserts, deletes; marks only written fields', () async {
+      final id = await db.papersDao.createPaper(
+        samplePaper(title: 'bill', type: PaperType.bill),
+        fields: [
+          sampleField('account', 'Account', '111'),
+          sampleField('meter', 'Meter', 'M-1'),
+          sampleField('zone', 'Zone', 'Z'),
+        ],
+      );
+      final byKey = {
+        for (final f in await db.papersDao.getFields(id)) f.key: f,
+      };
+      clock.advance(const Duration(minutes: 5));
+
+      await db.papersDao.applyUserEdits(
+        id,
+        paper: const PapersCompanion(
+          title: Value('DESCO bill'),
+          amountPoisha: Value(50000),
+        ),
+        upserts: [
+          PaperFieldsCompanion(
+            id: Value(byKey['account']!.id),
+            label: const Value('Account'),
+            value: const Value('222'),
+          ),
+          const PaperFieldsCompanion(label: Value('Due'), value: Value('soon')),
+        ],
+        deleteIds: [byKey['zone']!.id],
+      );
+
+      final paper = (await db.papersDao.getPaper(id))!;
+      expect(paper.title, 'DESCO bill');
+      expect(paper.amountPoisha, 50000);
+      expect(paper.updatedAt, clock.now);
+
+      final after = {
+        for (final f in await db.papersDao.getFields(id)) f.label: f,
+      };
+      expect(after.keys, unorderedEquals(['Account', 'Meter', 'Due']));
+      expect(after['Account']!.value, '222');
+      expect(after['Account']!.key, 'account', reason: 'key kept on update');
+      expect(after['Account']!.isUserEdited, isTrue);
+      expect(after['Due']!.isUserEdited, isTrue);
+      expect(after['Due']!.key, startsWith('user_'));
+      expect(after['Meter']!.isUserEdited, isFalse);
+
+      // One re-index covers everything.
+      expect((await db.papersDao.search('desco')).single.id, id);
+      expect((await db.papersDao.search('222')).single.id, id);
+      expect(await db.papersDao.search('111'), isEmpty);
+
+      // A later AI read refreshes Meter but keeps the user's Account.
+      await db.papersDao.replaceFields(id, [
+        sampleField('account', 'Account', '999'),
+        sampleField('meter', 'Meter', 'M-2'),
+      ]);
+      final reread = {
+        for (final f in await db.papersDao.getFields(id)) f.key: f.value,
+      };
+      expect(reread['account'], '222');
+      expect(reread['meter'], 'M-2');
+    });
+
+    test('cannot touch fields of another paper', () async {
+      final a = await db.papersDao.createPaper(
+        samplePaper(title: 'a'),
+        fields: [sampleField('k', 'K', 'a-value')],
+      );
+      final b = await db.papersDao.createPaper(samplePaper(title: 'b'));
+      final fa = (await db.papersDao.getFields(a)).single;
+      await db.papersDao.applyUserEdits(
+        b,
+        upserts: [
+          PaperFieldsCompanion(id: Value(fa.id), value: const Value('hacked')),
+        ],
+        deleteIds: [fa.id],
+      );
+      expect((await db.papersDao.getFields(a)).single.value, 'a-value');
+    });
+  });
+
   group('fields', () {
     test(
       'replaceFields keeps user-edited values (AI never overwrites a human)',

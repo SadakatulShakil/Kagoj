@@ -45,14 +45,17 @@ the phone; the Worker never stores images.
 3. **splash + onboarding**: update gate, language choice, privacy promise, notification-permission rationale
 4. **capture**: camera (ML Kit document scanner on Android), gallery, PDF, receive share intents (WhatsApp/gallery; Android only for now, iOS Share Extension deferred); store 2048px JPEG q85 for viewing → save → enqueue. The ~1024px / ~150 KB copy for AI is made at send time by `AiImagePreparer` (PDF → page 1 rendered)
 5. **ai_queue** ✅: `AiClient`/`WorkerAiProvider`/`AiImagePreparer`, `/worker`, and
-   `features/ai_queue/` (processor, runner, WorkManager, `AiQueueService`, manual entry) —
+   `features/ai_queue/` (processor, runner, WorkManager, `AiQueueService`) —
    rules in "AI queue" below
 6. **vault (home)** ✅: grid/list (saved in prefs), chips (All · Favourites · types with
    counts), debounced FTS search via `PapersDao.watchSearch` (live, so AI reads show up);
    "no results" ≠ "empty vault". Tap → `/paper/:id`
-7. **paper_detail**: zoomable viewer, editable fields, per-paper reminders. Phase 6 left a
-   read-only `features/paper_detail/` (live paper + fields, side-by-side ≥ 840dp) — extend it
-   in place; then retire the temporary manual entry page
+7. **paper_detail** ✅: `PaperDetailView(paperId)` (route `/paper/:id`, `?edit=1` opens the
+   form; also the vault's right pane ≥ 840dp). Controller registered per paper with
+   `tag: paperId`. Zoom viewer `/paper/:id/view` (images: InteractiveViewer; PDF: pdfx).
+   Edit form → `PapersDao.applyUserEdits` (only changed/new fields become `isUserEdited`;
+   saving a `failed` paper cancels its job). Reminder sheet saves `source = user` (an edited
+   AI reminder survives re-reads). Delete = `softDelete` + remove the paper's files
 8. **reminders**: upcoming list; reschedule after reboot
 9. **ask**: answer from local DB first (offline); AI (a new Worker task) only when local data can't answer
 10. **premium**: `in_app_purchase` subs (monthly/yearly), paywall at 21st paper/month,
@@ -82,9 +85,8 @@ the phone; the Worker never stores images.
   network/auth/invalid JSON → backoff 30 s…6 h, `failed` after 6 attempts; safety /
   rejected / missing file → `failed` at once. Due `waitingQuota` jobs are released at the
   start of every drain; upgrade (phase 10) calls `releaseWaitingQuota()`.
-- `failed` papers show "Try again" (`AiQueueService.retry`) and "Fill in yourself"
-  (`/paper/:id/manual`, saves user-edited fields + a user reminder and `cancel`s the job →
-  `ai_status = none`). The manual entry page is TEMPORARY until phase 7's detail screen.
+- `failed` papers show "Try again" (`AiQueueService.retry`) and "Fill in yourself" (opens the
+  paper's edit form; saving `cancel`s the job → `ai_status = none`).
 - Reminder notifications are not scheduled yet (phase 8 uses `RemindersDao.allActive()`).
 - Build pins: Kotlin plugin 2.3.21 (firebase-auth 25 ships Kotlin 2.4 metadata), jvmTarget in
   `kotlin { compilerOptions }`; `workmanager_android` 0.9.2 + `workmanager_platform_interface`

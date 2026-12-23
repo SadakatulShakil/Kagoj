@@ -63,10 +63,15 @@ void main() {
   }
 
   /// Lets drift (real async) answer, then settles the frame.
+  /// Lets drift (real async) answer — a few rounds, since a newly built
+  /// screen subscribes only after a frame — then settles.
   Future<void> drain(WidgetTester tester) async {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 
@@ -99,12 +104,6 @@ void main() {
               GetPage<dynamic>(
                 name: AppRoutes.paper,
                 page: () => const PaperDetailPage(),
-                // Explicit type: an arrow body would infer Get.put<void>.
-                binding: BindingsBuilder(() {
-                  Get.put<PaperDetailController>(
-                    PaperDetailController(database: () async => db),
-                  );
-                }),
               ),
             ],
           ),
@@ -122,6 +121,17 @@ void main() {
   }
 
   Finder card(String id) => find.byKey(Key('paper_$id'));
+
+  /// The paper view finds its controller by tag; register one on the test DB.
+  /// Inside runAsync so its drift subscriptions live in the real zone.
+  Future<void> detailFor(WidgetTester tester, String id) =>
+      tester.runAsync(() async {
+        Get.put(
+          PaperDetailController(paperId: id, database: () async => db),
+          tag: id,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
 
   testWidgets('empty vault shows the welcome view without search or chips', (
     tester,
@@ -155,14 +165,55 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('tablet (1024dp): the grid uses more columns', (tester) async {
-    final ids = await seed(6);
+  testWidgets('tablet (1024dp): two panes, tapping selects into the right', (
+    tester,
+  ) async {
+    final ids = await seed(4);
     await pump(tester, size: const Size(1024, 800), locale: const Locale('en'));
     expect(tester.takeException(), isNull);
-    final firstRow = tester.getTopLeft(card(ids[5])).dy;
-    for (final id in ids.reversed.take(5)) {
-      expect(tester.getTopLeft(card(id)).dy, firstRow);
-    }
+    expect(find.byKey(const Key('vault_pick_paper')), findsOneWidget);
+    // Two grid columns in the 420dp list pane.
+    expect(
+      tester.getTopLeft(card(ids[3])).dy,
+      tester.getTopLeft(card(ids[2])).dy,
+    );
+    expect(
+      tester.getTopLeft(card(ids[1])).dy,
+      greaterThan(tester.getTopLeft(card(ids[3])).dy),
+    );
+
+    await detailFor(tester, ids[2]);
+    await tester.tap(find.text('paper 2'));
+    await drain(tester);
+    expect(find.byKey(const Key('vault_pick_paper')), findsNothing);
+    expect(find.byType(PaperDetailPage), findsNothing, reason: 'no new route');
+    expect(find.text(en['paper.details']!), findsOneWidget);
+    expect(find.text('paper 2'), findsNWidgets(2)); // Card + pane title.
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('tablet: deleting the selected paper empties the pane', (
+    tester,
+  ) async {
+    final ids = await seed(2);
+    await pump(tester, size: const Size(1024, 800), locale: const Locale('en'));
+    await detailFor(tester, ids[1]);
+    await tester.tap(find.text('paper 1'));
+    await drain(tester);
+
+    await tester.tap(find.byKey(const Key('paper_menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paper_delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm_ok')));
+    await drain(tester);
+    await tester.pump(const Duration(seconds: 3)); // Snackbar.
+    await drain(tester);
+
+    expect(find.byKey(const Key('vault_pick_paper')), findsOneWidget);
+    expect(card(ids[1]), findsNothing);
+    expect((await db.papersDao.getPaper(ids[1]))!.isDeleted, isTrue);
     await unmount(tester);
   });
 
@@ -235,6 +286,7 @@ void main() {
     await drain(tester);
     expect((await db.papersDao.getPaper(ids[0]))!.isFavorite, isTrue);
 
+    await detailFor(tester, ids[0]);
     await tester.tap(find.text('paper 0'));
     await drain(tester);
     expect(find.byType(PaperDetailPage), findsOneWidget);

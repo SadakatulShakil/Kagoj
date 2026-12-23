@@ -5,11 +5,12 @@ abstract final class AppRoutes {
   static const home = '/home';
   static const capture = '/capture';
 
-  /// One paper; build with [paperFor].
+  /// One paper; build with [paperFor]. `?edit=1` opens the edit form.
   static const paper = '/paper/:id';
-  static String paperFor(String paperId) => '/paper/$paperId';
+  static String paperFor(String paperId, {bool edit = false}) =>
+      edit ? '/paper/$paperId?edit=1' : '/paper/$paperId';
 
-  /// "Fill in yourself" form; build with [manualEntryFor].
-  static const manualEntry = '/paper/:id/manual';
-  static String manualEntryFor(String paperId) => '/paper/$paperId/manual';
+  /// Full-screen zoomable pages; pass `PageViewerArgs` as arguments.
+  static const pageViewer = '/paper/:id/view';
+  static String pageViewerFor(String paperId) => '/paper/$paperId/view';
 }

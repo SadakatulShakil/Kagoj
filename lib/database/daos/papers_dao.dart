@@ -137,6 +137,59 @@ class PapersDao extends DatabaseAccessor<AppDatabase> with _$PapersDaoMixin {
     });
   }
 
+  /// Saves the paper screen's edit form in one transaction, re-indexing once.
+  ///
+  /// - [paper]: changed paper columns (absent values are left alone);
+  /// - [upserts]: fields with an `id` are updated, without one are inserted
+  ///   (key `user_<uuid>` when none is given). Every written field is marked
+  ///   user-edited so a later AI read keeps it; untouched fields stay AI-owned;
+  /// - [deleteIds]: fields to remove.
+  Future<void> applyUserEdits(
+    String paperId, {
+    PapersCompanion paper = const PapersCompanion(),
+    List<PaperFieldsCompanion> upserts = const [],
+    List<String> deleteIds = const [],
+  }) {
+    return transaction(() async {
+      final now = _now;
+      await (update(papers)..where((p) => p.id.equals(paperId))).write(
+        paper.copyWith(id: const Value.absent(), updatedAt: Value(now)),
+      );
+      if (deleteIds.isNotEmpty) {
+        await (delete(
+          paperFields,
+        )..where((f) => f.paperId.equals(paperId) & f.id.isIn(deleteIds))).go();
+      }
+      for (final f in upserts) {
+        if (f.id.present) {
+          await (update(paperFields)..where(
+                (x) => x.id.equals(f.id.value) & x.paperId.equals(paperId),
+              ))
+              .write(
+                f.copyWith(
+                  id: const Value.absent(),
+                  paperId: const Value.absent(),
+                  key: const Value.absent(),
+                  isUserEdited: const Value(true),
+                  updatedAt: Value(now),
+                ),
+              );
+        } else {
+          await into(paperFields).insert(
+            f.copyWith(
+              id: Value(_uuid.v4()),
+              paperId: Value(paperId),
+              key: f.key.present ? f.key : Value('user_${_uuid.v4()}'),
+              isUserEdited: const Value(true),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+      }
+      await _reindex(paperId);
+    });
+  }
+
   /// User edit of a single field value — marks it user-edited.
   Future<void> updateFieldValue(String fieldId, String value) {
     return transaction(() async {

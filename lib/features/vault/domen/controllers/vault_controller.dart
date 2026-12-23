@@ -37,6 +37,9 @@ class VaultController extends GetxController {
   final filter = const VaultFilter().obs;
   final layout = VaultLayout.grid.obs;
 
+  /// Paper shown in the right pane on wide screens.
+  final selectedId = RxnString();
+
   /// The search the list currently reflects (after the debounce).
   final activeQuery = ''.obs;
 
@@ -184,6 +187,11 @@ class VaultController extends GetxController {
   }
 
   void open(Paper paper) => Get.toNamed<void>(AppRoutes.paperFor(paper.id));
+
+  /// Wide screens: show [paper] in the right pane.
+  void select(Paper paper) => selectedId.value = paper.id;
+
+  void clearSelection() => selectedId.value = null;
 
   @override
   void onClose() {

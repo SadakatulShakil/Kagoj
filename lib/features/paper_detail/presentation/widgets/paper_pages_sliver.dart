@@ -10,16 +10,28 @@ import '../../../vault/presentation/widgets/paper_display.dart';
 import '../../../vault/presentation/widgets/paper_thumb.dart';
 
 /// The paper's pages as slivers: every stored page image, or the PDF's
-/// first-page thumbnail. Zoom comes with phase 7.
+/// first-page thumbnail. Tapping one opens the zoomable viewer at it.
 class PaperPagesSliver extends StatelessWidget {
-  const PaperPagesSliver({super.key, required this.paper});
+  const PaperPagesSliver({
+    super.key,
+    required this.paper,
+    required this.onOpen,
+  });
 
   final Paper paper;
+
+  /// 1-based page to open full screen.
+  final void Function(int page) onOpen;
 
   @override
   Widget build(BuildContext context) {
     if (paper.isPdf) {
-      return SliverToBoxAdapter(child: _PdfPreview(paper: paper));
+      return SliverToBoxAdapter(
+        child: _Tappable(
+          onTap: () => onOpen(1),
+          child: _PdfPreview(paper: paper),
+        ),
+      );
     }
     final storage = FileStorageService();
     return SliverList.separated(
@@ -27,28 +39,45 @@ class PaperPagesSliver extends StatelessWidget {
       separatorBuilder: (_, _) => SizedBox(height: 8.h),
       itemBuilder: (context, i) {
         final page = i + 1;
-        return _Framed(
-          label: paper.pageCount > 1
-              ? 'paper.page_of'.trParams({
-                  'page': BanglaNumber.localizeDigits('$page'),
-                  'count': BanglaNumber.localizeDigits('${paper.pageCount}'),
-                })
-              : null,
-          child: Image.file(
-            storage.file(FileStorageService.pageRel(paper.id, page)),
-            key: Key('paper_page_$page'),
-            fit: BoxFit.fitWidth,
-            width: double.infinity,
-            cacheWidth: 1080,
-            errorBuilder: (_, _, _) => SizedBox(
-              height: 200.h,
-              child: PaperThumb(paper: paper),
+        return _Tappable(
+          onTap: () => onOpen(page),
+          child: _Framed(
+            label: paper.pageCount > 1
+                ? 'paper.page_of'.trParams({
+                    'page': BanglaNumber.localizeDigits('$page'),
+                    'count': BanglaNumber.localizeDigits('${paper.pageCount}'),
+                  })
+                : null,
+            child: Image.file(
+              storage.file(FileStorageService.pageRel(paper.id, page)),
+              key: Key('paper_page_$page'),
+              fit: BoxFit.fitWidth,
+              width: double.infinity,
+              cacheWidth: 1080,
+              errorBuilder: (_, _, _) => SizedBox(
+                height: 200.h,
+                child: PaperThumb(paper: paper),
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+class _Tappable extends StatelessWidget {
+  const _Tappable({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'viewer.open'.tr,
+    child: GestureDetector(onTap: onTap, child: child),
+  );
 }
 
 class _PdfPreview extends StatelessWidget {

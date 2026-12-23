@@ -13,7 +13,7 @@ import 'package:kagoj/database/app_database.dart';
 import 'package:kagoj/database/enums.dart';
 import 'package:kagoj/features/paper_detail/domen/controllers/paper_detail_controller.dart';
 import 'package:kagoj/features/paper_detail/models/paper_detail.dart';
-import 'package:kagoj/features/paper_detail/presentation/pages/paper_detail_page.dart';
+import 'package:kagoj/features/paper_detail/presentation/widgets/paper_detail_view.dart';
 
 import '../../database/test_db.dart';
 
@@ -23,6 +23,7 @@ const en = AppTranslations.enStrings;
 void main() {
   late TestClock clock;
   late AppDatabase db;
+  var deleted = 0;
 
   setUpAll(() async {
     await initializeDateFormatting('bn');
@@ -30,6 +31,7 @@ void main() {
   });
 
   setUp(() {
+    deleted = 0;
     clock = TestClock(DateTime(2026, 12, 20, 10));
     db = openTestDb(clock);
     FileStorageService().initForTest('/nonexistent-kagoj-test');
@@ -68,9 +70,12 @@ void main() {
   }
 
   Future<void> drain(WidgetTester tester) async {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 
@@ -79,13 +84,23 @@ void main() {
     String paperId, {
     required Size size,
     Locale locale = const Locale('bn'),
+    bool startEditing = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final c = Get.put(
-      PaperDetailController(database: () async => db, paperId: paperId),
-    );
+    // In the real zone so its drift subscriptions deliver.
+    final c = (await tester.runAsync(
+      () async => Get.put(
+        PaperDetailController(
+          database: () async => db,
+          paperId: paperId,
+          startEditing: startEditing,
+          clock: () => clock.now,
+        ),
+        tag: paperId,
+      ),
+    ))!;
     await tester.pumpWidget(
       Builder(
         builder: (context) => ScreenUtilInit(
@@ -95,7 +110,7 @@ void main() {
             translations: AppTranslations(),
             locale: locale,
             theme: AppTheme.light,
-            home: const PaperDetailPage(),
+            home: PaperDetailView(paperId: paperId, onDeleted: () => deleted++),
           ),
         ),
       ),
@@ -233,6 +248,209 @@ void main() {
     final c = await pump(tester, id, size: const Size(360, 740));
     expect(c.state.value, isA<EmptyState<PaperDetail>>());
     expect(find.text(bn['paper.not_found']!), findsOneWidget);
+    await unmount(tester);
+  });
+
+  group('editing', () {
+    testWidgets('360dp Bangla: edit, save → user-edited, form closes', (
+      tester,
+    ) async {
+      final id = await seedBill();
+      await pump(tester, id, size: const Size(360, 740));
+      await tester.tap(find.byKey(const Key('paper_edit')));
+      await drain(tester);
+      expect(find.text(bn['paper.edit.heading']!), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(find.byKey(const Key('edit_title')), 'WASA bill');
+      await tester.enterText(find.byKey(const Key('edit_amount')), '২,০০০');
+      await tester.tap(find.byKey(const Key('edit_save')));
+      await drain(tester);
+      await tester.pump(const Duration(seconds: 3)); // Snackbar.
+      await drain(tester);
+
+      final paper = (await db.papersDao.getPaper(id))!;
+      expect(paper.title, 'WASA bill');
+      expect(paper.amountPoisha, 200000);
+      expect(find.byKey(const Key('paper_edit')), findsOneWidget);
+      expect(find.text('৳২,০০০'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('invalid amount shows an error and keeps the form', (
+      tester,
+    ) async {
+      final id = await seedBill();
+      await pump(tester, id, size: const Size(360, 740));
+      await tester.tap(find.byKey(const Key('paper_edit')));
+      await drain(tester);
+      await tester.enterText(find.byKey(const Key('edit_amount')), 'abc');
+      await tester.tap(find.byKey(const Key('edit_save')));
+      await drain(tester);
+      expect(find.text(bn['paper.edit.err_amount']!), findsOneWidget);
+      expect(find.byKey(const Key('edit_save')), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('cancel with changes asks before discarding', (tester) async {
+      final id = await seedBill();
+      await pump(
+        tester,
+        id,
+        size: const Size(360, 740),
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.byKey(const Key('paper_edit')));
+      await drain(tester);
+      await tester.enterText(find.byKey(const Key('edit_title')), 'changed');
+      await tester.tap(find.byKey(const Key('edit_cancel')));
+      await tester.pumpAndSettle();
+      expect(find.text(en['paper.edit.discard_title']!), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('confirm_cancel')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('edit_save')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('edit_cancel')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_ok')));
+      await drain(tester);
+      expect(find.byKey(const Key('paper_edit')), findsOneWidget);
+      expect((await db.papersDao.getPaper(id))!.title, 'DESCO bill');
+      await unmount(tester);
+    });
+
+    testWidgets('?edit=1 path: opens straight into the form', (tester) async {
+      final id = await seedBill();
+      await pump(tester, id, size: const Size(360, 740), startEditing: true);
+      expect(find.byKey(const Key('edit_title')), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('1024dp edit form: no overflow', (tester) async {
+      final id = await seedBill();
+      await pump(
+        tester,
+        id,
+        size: const Size(1024, 800),
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.byKey(const Key('paper_edit')));
+      await drain(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('edit_add_field')), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  group('reminders', () {
+    testWidgets('"Remind me" on a date field saves a user reminder', (
+      tester,
+    ) async {
+      final id = await db.papersDao.createPaper(
+        samplePaper(title: 'Passport'),
+        fields: [
+          const PaperFieldsCompanion(
+            key: Value('expiry'),
+            label: Value('Expiry'),
+            value: Value('2099-06-30'),
+            valueType: Value(FieldValueType.date),
+          ),
+        ],
+      );
+      final field = (await db.papersDao.getFields(id)).single;
+      await pump(
+        tester,
+        id,
+        size: const Size(360, 740),
+        locale: const Locale('en'),
+      );
+      expect(find.byKey(const Key('reminders_empty')), findsOneWidget);
+
+      await tester.tap(find.byKey(Key('remind_${field.id}')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reminder_summary')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('reminder_save')));
+      await drain(tester);
+
+      final saved = (await db.remindersDao.allActive()).single;
+      expect(saved.paperId, id);
+      expect(saved.title, 'Expiry — Passport');
+      expect(saved.dueAt, DateTime(2099, 6, 30, 9));
+      expect(saved.remindAt, DateTime(2099, 6, 27, 9)); // 3 days before.
+      expect(saved.source, ReminderSource.user);
+      expect(find.byKey(Key('reminder_${saved.id}')), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('a reminder in the past is refused in the sheet', (
+      tester,
+    ) async {
+      final id = await db.papersDao.createPaper(
+        samplePaper(title: 'Bill'),
+        fields: [
+          const PaperFieldsCompanion(
+            key: Value('due'),
+            label: Value('Due'),
+            value: Value('2099-01-01'),
+            valueType: Value(FieldValueType.date),
+          ),
+        ],
+      );
+      final field = (await db.papersDao.getFields(id)).single;
+      await pump(tester, id, size: const Size(360, 740));
+      clock.now = DateTime(2099, 1, 1, 12); // The controller's clock.
+      await tester.tap(find.byKey(Key('remind_${field.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('reminder_save')));
+      await drain(tester);
+      expect(find.text(bn['reminder.err_past']!), findsOneWidget);
+      expect(await db.remindersDao.allActive(), isEmpty);
+      await unmount(tester);
+    });
+
+    testWidgets('tick done and delete', (tester) async {
+      final id = await seedBill();
+      final r = await db.remindersDao.upsert(
+        RemindersCompanion(
+          paperId: Value(id),
+          title: const Value('Pay'),
+          dueAt: Value(DateTime(2099, 1, 10, 9)),
+          remindAt: Value(DateTime(2099, 1, 7, 9)),
+        ),
+      );
+      await pump(tester, id, size: const Size(360, 740));
+      await tester.ensureVisible(find.byKey(Key('reminder_done_${r.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('reminder_done_${r.id}')));
+      await drain(tester);
+      expect((await db.remindersDao.getById(r.id))!.isDone, isTrue);
+
+      await tester.tap(find.byKey(Key('reminder_delete_${r.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_ok')));
+      await drain(tester);
+      expect((await db.remindersDao.getById(r.id))!.isDeleted, isTrue);
+      expect(find.byKey(const Key('reminders_empty')), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  testWidgets('delete paper: confirm, tombstone, callback', (tester) async {
+    final id = await seedBill();
+    await pump(tester, id, size: const Size(360, 740));
+    await tester.tap(find.byKey(const Key('paper_menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paper_delete')));
+    await tester.pumpAndSettle();
+    expect(find.text(bn['paper.delete_title']!), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm_ok')));
+    await drain(tester);
+    await tester.pump(const Duration(seconds: 3));
+    await drain(tester);
+    expect((await db.papersDao.getPaper(id))!.isDeleted, isTrue);
+    expect(deleted, 1);
     await unmount(tester);
   });
 }

@@ -9,6 +9,7 @@ import '../../../../core/widgets/async_state_builder.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../../database/app_database.dart';
 import '../../../capture/presentation/widgets/add_paper_sheet.dart';
+import '../../../paper_detail/presentation/widgets/paper_detail_view.dart';
 import '../../domen/controllers/vault_controller.dart';
 import '../../models/vault_filter.dart';
 import '../widgets/paper_grid_card.dart';
@@ -27,9 +28,13 @@ class VaultPage extends StatelessWidget {
   /// The grid may use more width than single-column content before capping.
   static const double gridMaxWidth = 1200;
 
+  /// Left pane on wide screens: two grid columns or a comfortable list.
+  static const double listPaneWidth = 420;
+
   @override
   Widget build(BuildContext context) {
     final c = Get.find<VaultController>();
+    final twoPane = TwoPane.isTwoPane(context);
     return Scaffold(
       appBar: AppBar(
         title: Text('vault.title'.tr),
@@ -56,51 +61,37 @@ class VaultPage extends StatelessWidget {
           style: AppFonts.style(fontSize: 15.sp, fontWeight: FontWeight.w600),
         ),
       ),
+      // Wide screens: keep the FAB over the list pane, not the paper.
+      floatingActionButtonLocation: twoPane
+          ? FloatingActionButtonLocation.startFloat
+          : FloatingActionButtonLocation.endFloat,
       body: Obx(() {
-        final grid = c.layout.value == VaultLayout.grid;
-        final filtering = c.isFiltering;
-        // A brand-new vault shows only the welcome view, no search/chips.
-        final showTools = c.counts.isNotEmpty || filtering;
-        return MaxWidthBox(
-          maxWidth: grid ? gridMaxWidth : Breakpoints.maxContentWidth,
-          child: Column(
-            children: [
-              if (showTools) ...[
-                Padding(
-                  padding: EdgeInsets.fromLTRB(12.w, 8.h, 12.w, 4.h),
-                  child: VaultSearchField(controller: c),
+        final browse = _Browse(controller: c, twoPane: twoPane);
+        if (!twoPane) {
+          return MaxWidthBox(
+            maxWidth: c.layout.value == VaultLayout.grid
+                ? gridMaxWidth
+                : Breakpoints.maxContentWidth,
+            child: browse,
+          );
+        }
+        final id = c.selectedId.value;
+        return TwoPane(
+          primaryWidth: listPaneWidth,
+          primary: browse,
+          secondary: id == null
+              ? null
+              : PaperDetailView(
+                  key: ValueKey(id),
+                  paperId: id,
+                  embedded: true,
+                  onDeleted: c.clearSelection,
                 ),
-                TypeFilterBar(controller: c),
-              ],
-              Expanded(
-                child: AsyncStateBuilder<List<Paper>>(
-                  state: c.state.value,
-                  onRetry: c.retry,
-                  empty: filtering
-                      ? EmptyView(
-                          key: const Key('vault_no_results'),
-                          icon: Icons.search_off_rounded,
-                          titleKey: 'vault.no_results_title',
-                          messageKey: 'vault.no_results_message',
-                          action: OutlinedButton.icon(
-                            key: const Key('vault_clear_filters'),
-                            onPressed: c.clearAll,
-                            icon: const Icon(Icons.filter_alt_off_rounded),
-                            label: Text('vault.clear_filters'.tr),
-                          ),
-                        )
-                      : const EmptyView(
-                          key: Key('vault_empty'),
-                          icon: Icons.folder_open_rounded,
-                          titleKey: 'vault.empty_title',
-                          messageKey: 'vault.empty_message',
-                        ),
-                  builder: (context, papers) => grid
-                      ? _PaperGrid(papers: papers, controller: c)
-                      : _PaperList(papers: papers, controller: c),
-                ),
-              ),
-            ],
+          placeholder: const EmptyView(
+            key: Key('vault_pick_paper'),
+            icon: Icons.touch_app_outlined,
+            titleKey: 'vault.select_paper',
+            messageKey: null,
           ),
         );
       }),
@@ -108,14 +99,93 @@ class VaultPage extends StatelessWidget {
   }
 }
 
+/// Search, chips and the papers. On wide screens a tap selects the paper
+/// for the right pane instead of opening a new screen.
+class _Browse extends StatelessWidget {
+  const _Browse({required this.controller, required this.twoPane});
+
+  final VaultController controller;
+  final bool twoPane;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    // Its own Obx: reads in a child's build aren't tracked by the parent's.
+    return Obx(() {
+      final grid = c.layout.value == VaultLayout.grid;
+      final filtering = c.isFiltering;
+      // A brand-new vault shows only the welcome view, no search/chips.
+      final showTools = c.counts.isNotEmpty || filtering;
+      final selected = twoPane ? c.selectedId.value : null;
+      void onOpen(Paper p) => twoPane ? c.select(p) : c.open(p);
+      return Column(
+        children: [
+          if (showTools) ...[
+            Padding(
+              padding: EdgeInsets.fromLTRB(12.w, 8.h, 12.w, 4.h),
+              child: VaultSearchField(controller: c),
+            ),
+            TypeFilterBar(controller: c),
+          ],
+          Expanded(
+            child: AsyncStateBuilder<List<Paper>>(
+              state: c.state.value,
+              onRetry: c.retry,
+              empty: filtering
+                  ? EmptyView(
+                      key: const Key('vault_no_results'),
+                      icon: Icons.search_off_rounded,
+                      titleKey: 'vault.no_results_title',
+                      messageKey: 'vault.no_results_message',
+                      action: OutlinedButton.icon(
+                        key: const Key('vault_clear_filters'),
+                        onPressed: c.clearAll,
+                        icon: const Icon(Icons.filter_alt_off_rounded),
+                        label: Text('vault.clear_filters'.tr),
+                      ),
+                    )
+                  : const EmptyView(
+                      key: Key('vault_empty'),
+                      icon: Icons.folder_open_rounded,
+                      titleKey: 'vault.empty_title',
+                      messageKey: 'vault.empty_message',
+                    ),
+              builder: (context, papers) => grid
+                  ? _PaperGrid(
+                      papers: papers,
+                      controller: c,
+                      selectedId: selected,
+                      onOpen: onOpen,
+                    )
+                  : _PaperList(
+                      papers: papers,
+                      controller: c,
+                      selectedId: selected,
+                      onOpen: onOpen,
+                    ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
 /// Bottom room so the FAB never covers the last row.
 EdgeInsets _listPadding() => EdgeInsets.fromLTRB(12.w, 8.h, 12.w, 96.h);
 
 class _PaperGrid extends StatelessWidget {
-  const _PaperGrid({required this.papers, required this.controller});
+  const _PaperGrid({
+    required this.papers,
+    required this.controller,
+    required this.selectedId,
+    required this.onOpen,
+  });
 
   final List<Paper> papers;
   final VaultController controller;
+  final String? selectedId;
+  final void Function(Paper paper) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +203,8 @@ class _PaperGrid extends StatelessWidget {
         final p = papers[i];
         return PaperGridCard(
           paper: p,
-          onTap: () => controller.open(p),
+          selected: p.id == selectedId,
+          onTap: () => onOpen(p),
           onToggleFavorite: () => controller.toggleFavorite(p),
         );
       },
@@ -142,10 +213,17 @@ class _PaperGrid extends StatelessWidget {
 }
 
 class _PaperList extends StatelessWidget {
-  const _PaperList({required this.papers, required this.controller});
+  const _PaperList({
+    required this.papers,
+    required this.controller,
+    required this.selectedId,
+    required this.onOpen,
+  });
 
   final List<Paper> papers;
   final VaultController controller;
+  final String? selectedId;
+  final void Function(Paper paper) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +236,8 @@ class _PaperList extends StatelessWidget {
         final p = papers[i];
         return PaperListTile(
           paper: p,
-          onTap: () => controller.open(p),
+          selected: p.id == selectedId,
+          onTap: () => onOpen(p),
           onToggleFavorite: () => controller.toggleFavorite(p),
         );
       },

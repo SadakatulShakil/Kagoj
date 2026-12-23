@@ -7,9 +7,17 @@ import '../../../ai_queue/domen/services/ai_queue_service.dart';
 
 /// AI gave up on this paper: try again, or type the details in.
 class FailedActions extends StatelessWidget {
-  const FailedActions({super.key, required this.paperId, this.compact = false});
+  const FailedActions({
+    super.key,
+    required this.paperId,
+    this.compact = false,
+    this.onFillManually,
+  });
 
   final String paperId;
+
+  /// Defaults to opening the paper in edit mode.
+  final VoidCallback? onFillManually;
 
   /// Icon-only buttons (grid cards have little room).
   final bool compact;
@@ -19,7 +27,9 @@ class FailedActions extends StatelessWidget {
     final retry = Get.isRegistered<AiQueueService>()
         ? () => Get.find<AiQueueService>().retry(paperId)
         : null;
-    void manual() => Get.toNamed<bool>(AppRoutes.manualEntryFor(paperId));
+    final manual =
+        onFillManually ??
+        () => Get.toNamed<void>(AppRoutes.paperFor(paperId, edit: true));
 
     if (compact) {
       return Row(

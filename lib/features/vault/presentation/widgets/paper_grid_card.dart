@@ -19,7 +19,11 @@ class PaperGridCard extends StatelessWidget {
     required this.paper,
     required this.onTap,
     required this.onToggleFavorite,
+    this.selected = false,
   });
+
+  /// Highlighted: shown in the right pane on wide screens.
+  final bool selected;
 
   final Paper paper;
   final VoidCallback onTap;
@@ -37,6 +41,16 @@ class PaperGridCard extends StatelessWidget {
     final failed = paper.aiStatus == AiStatus.failed;
     return Card(
       key: Key('paper_${paper.id}'),
+      shape: selected
+          ? RoundedRectangleBorder(
+              // Same radius as the theme's cards.
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+                width: 2,
+              ),
+            )
+          : null,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
