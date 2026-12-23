@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AppError } from "../src/errors";
 import { ClaudeProvider, mapClaudeError } from "../src/providers/claude";
 import { createProvider } from "../src/providers";
-import type { ReadInput, UsageCarrier } from "../src/providers/types";
+import type { AskInput, ReadInput, UsageCarrier } from "../src/providers/types";
 import { mapWorkersAiError, WorkersAiProvider } from "../src/providers/workers-ai";
 import { testEnv, validRead } from "./helpers";
 
@@ -15,6 +15,27 @@ const input: ReadInput = {
   now: NOW,
 };
 const env = testEnv({} as D1Database);
+
+const askInput: AskInput = {
+  request: {
+    task: "ask",
+    requestId: "q1",
+    locale: "bn",
+    question: "ডেসকো বিল কবে দিতে হবে?",
+    papers: [
+      {
+        id: "p1",
+        type: "bill",
+        title: "ডেসকো বিল",
+        date: "2026-11-30",
+        fields: [{ label: "শেষ তারিখ", value: "2026-12-28", valueType: "date" }],
+      },
+    ],
+  },
+  maxOutputTokens: 600,
+  now: NOW,
+};
+const askReply = { answer: "২৮ ডিসেম্বর ২০২৬ এর মধ্যে।", found: true, paper_ids: ["p1", "ghost"] };
 
 async function rejection(p: Promise<unknown>): Promise<AppError & UsageCarrier> {
   try {
@@ -139,5 +160,46 @@ describe("createProvider", () => {
   it("defaults to workers-ai", () => {
     expect(createProvider(env).name).toBe("workers-ai");
     expect(createProvider({ ...env, AI_PROVIDER: "claude", ANTHROPIC_API_KEY: "sk-test" }).name).toBe("claude");
+  });
+});
+
+describe("ask()", () => {
+  it("workers-ai: text-only prompt with the papers; drops ids that were not sent", async () => {
+    let sent: Record<string, unknown> = {};
+    const p = new WorkersAiProvider(env, async (_model, inputs) => {
+      sent = inputs;
+      return { choices: [{ message: { content: JSON.stringify(askReply) } }], usage: { prompt_tokens: 400, completion_tokens: 40 } };
+    });
+    const out = await p.ask(askInput);
+    expect(out.result).toEqual({ answer: "২৮ ডিসেম্বর ২০২৬ এর মধ্যে।", found: true, paper_ids: ["p1"] });
+    const messages = sent.messages as { role: string; content: unknown }[];
+    expect(messages[0]!.content).toContain("Use only the given papers");
+    expect(typeof messages[1]!.content).toBe("string");
+    expect(messages[1]!.content).toContain('"id":"p1"');
+    expect(messages[1]!.content).toContain("Question: ডেসকো বিল কবে দিতে হবে?");
+    expect(messages[1]!.content).toContain("Today is 2026-12-21");
+    expect(sent.max_tokens).toBe(600);
+  });
+
+  it("workers-ai: an empty answer is invalid_ai_response, with usage", async () => {
+    const p = new WorkersAiProvider(env, async () => ({
+      choices: [{ message: { content: '{"answer":"  ","found":true,"paper_ids":[]}' } }],
+      usage: { prompt_tokens: 10, completion_tokens: 5 },
+    }));
+    const err = await rejection(p.ask(askInput));
+    expect(err.code).toBe("invalid_ai_response");
+    expect(err.usage?.inputTokens).toBe(10);
+  });
+
+  it("claude: structured output with the ask schema", async () => {
+    let body: Anthropic.MessageCreateParamsNonStreaming | undefined;
+    const p = new ClaudeProvider(env, async (b) => {
+      body = b;
+      return claudeMessage({ content: [{ type: "text", text: JSON.stringify(askReply), citations: null }] });
+    });
+    const out = await p.ask(askInput);
+    expect(out.result.paper_ids).toEqual(["p1"]);
+    const schema = body?.output_config?.format as unknown as { schema: { required: string[] } };
+    expect(schema.schema.required).toEqual(["answer", "found", "paper_ids"]);
   });
 });

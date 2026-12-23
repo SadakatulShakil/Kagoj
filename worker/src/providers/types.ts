@@ -1,4 +1,4 @@
-import type { PaperRead } from "../schema";
+import type { AskRequest, AskResult, PaperRead } from "../schema";
 
 export interface ReadImage {
   /** Base64, no data: prefix. */
@@ -28,6 +28,18 @@ export interface ReadOutput {
   usage: ReadUsage;
 }
 
+export interface AskInput {
+  request: AskRequest;
+  maxOutputTokens: number;
+  now: Date;
+}
+
+export interface AskOutput {
+  result: AskResult;
+  model: string;
+  usage: ReadUsage;
+}
+
 /**
  * One AI backend. Implementations throw AppError with these codes only:
  * quota_service, safety_blocked, invalid_ai_response, upstream_error.
@@ -38,6 +50,8 @@ export interface AiProvider {
   readonly name: "workers-ai" | "claude";
   readonly model: string;
   read(input: ReadInput): Promise<ReadOutput>;
+  /** Text-only question over the given paper data. */
+  ask(input: AskInput): Promise<AskOutput>;
 }
 
 export interface UsageCarrier {

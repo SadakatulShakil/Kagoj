@@ -65,10 +65,29 @@ the phone; the Worker never stores images.
    jobs. Reboot/app update: the plugin's boot receiver. `/reminders` = upcoming list
    (Overdue / Today / Next 7 days / Later). Notification text uses `AppTranslations.text`
    (no GetX in the background isolate)
-9. **ask**: answer from local DB first (offline); AI (a new Worker task) only when local data can't answer
-10. **premium**: `in_app_purchase` subs (monthly/yearly), paywall at 21st paper/month,
-    restore purchases; the monthly counter lives in the Worker's D1 (`quota_usage`);
-    premium = a row in D1 `entitlements` written by a verified purchase (Worker endpoint)
+9. **ask** ✅: `/ask` (vault app bar). `AskQueryParser` (keyword rules, bn + en, nukta-safe,
+   periods, cross-script provider synonyms) → `LocalAnswerer` (due / amount / total /
+   upcoming / number / find from fields, reminders, `amountPoisha`, `documentDate`; null =
+   can't answer). Only then a "Ask AI" button — never automatic — with a one-time consent
+   sheet (`UserPrefService.askAiConsent`). `AskContextBuilder` sends ≤ 8 papers as text
+   (no images/files/OCR, prescriptions never, ID-like values masked to the last 4, ≤ 12 KB)
+   to Worker `/v1/ask`. Reply bubble id = Worker `requestId` (retry counted once). Chat is
+   session-only (no table, nothing to sync)
+10. **premium** ✅ (setup: `docs/premium_setup.md`): `in_app_purchase` subs
+    `kagoj_premium_monthly` / `kagoj_premium_yearly` (suggested ৳99 / ৳799; the app shows
+    store prices). `lib/core/premium/`: `StoreGateway` (fake in tests), `PremiumApi`
+    (`WorkerAiProvider.call(..., requireAi: false)` — works while AI is off) and
+    `PremiumService` (cache in prefs; purchase → Worker verify → **only then**
+    `completePurchase`; invalid = never acknowledged; offline = `premiumVerifyPending` →
+    silent restore on next start; re-check within 2 days of expiry; upgrade →
+    `releaseWaitingQuota` + `kick`). `/premium` page; upsell only for `quota_user` waits
+    (`AiJobsDao.watchUserQuotaWaiting`: vault banner + sheet once a month) and the Ask
+    quota error — never for `quota_service`. Remote Config `premium_enabled` hides offers.
+    Worker: `/v1/premium/verify` (Play `subscriptionsv2.get` with service account secret
+    `PLAY_SERVICE_ACCOUNT_JSON`; entitled = ACTIVE / IN_GRACE_PERIOD / CANCELED until
+    expiry; token moves to the newest uid) and `/v1/premium/status`; D1 `play_purchases` +
+    `entitlements` (migration `0004_premium.sql`); premium fair use
+    `PREMIUM_MONTHLY_READS` / `PREMIUM_MONTHLY_ASKS` = 300. iOS: compiles, "coming soon"
 11. **sync**: encrypted backup to Google Drive appDataFolder (`drive.appdata` scope), restore, per-record merge by `updatedAt`
 12. **settings**: language, theme, app lock (biometric/PIN), export, delete-all-data, privacy policy
 13. Platform config, Remote Config template, unit tests (parser, quota, queue, merge)
@@ -103,9 +122,11 @@ the phone; the Worker never stores images.
 
 ## AI + cost rules
 - **All AI goes through the Cloudflare Worker** (`/worker`, TypeScript + Wrangler). The app
-  never holds a model API key and never sends prompt text — only `task` (`read_paper`),
-  `paperId`, `locale` and base64 image(s). Prompt, JSON schema, model and quota live in the
-  Worker; bump `PROMPT_VERSION` in `worker/src/prompt.ts` when they change.
+  never holds a model API key and never sends prompt text. `read_paper` (`/v1/read`) sends
+  `paperId`, `locale` and base64 image(s); `ask` (`/v1/ask`) sends `requestId`, `locale`,
+  the user's question and a text summary of ≤ 8 papers (see phase 9). Prompts, JSON
+  schemas, model and quotas live in the Worker; bump `PROMPT_VERSION` /
+  `ASK_PROMPT_VERSION` in `worker/src/prompt.ts` when they change.
 - Worker request flow: verify Firebase ID token (Google JWKS, `aud`/`iss` = `kagoj-64762`)
   → `AI_ENABLED` → validate body → reserve a quota slot in D1 → provider → validate result →
   log usage. The slot is held unconfirmed while the model runs and confirmed on success;
@@ -121,7 +142,8 @@ the phone; the Worker never stores images.
   401 → `AuthException`; `quota_user` 429 / `quota_service` 503 (incl. the Workers AI daily
   free neuron limit) → `QuotaExceededException` (+`retryAt`) = "AI reading waiting";
   `ai_disabled` → `AiDisabledException`; `safety_blocked` → `AiSafetyBlockedException`;
-  `invalid_ai_response` → `InvalidAiResponseException`; `bad_request`/`too_large` →
+  `invalid_ai_response` → `InvalidAiResponseException`; `purchase_invalid` 402 →
+  `PurchaseInvalidException`; `bad_request`/`too_large` →
   `ValidationException('error.ai_rejected')`; anything else → `NetworkException`.
   Change both sides together.
 - Cost: every request is logged (Workers Logs line + D1 `ai_requests`: tokens, neurons,
@@ -130,9 +152,13 @@ the phone; the Worker never stores images.
 - Free plan: 20 AI-read papers/month (Worker `FREE_MONTHLY_QUOTA`, Asia/Dhaka month).
   Over limit → paper saved and searchable, marked "AI reading waiting", processed on the 1st
   or immediately after upgrade. User's own data is never behind the paywall.
+- Ask quota: 30 AI questions/month (`FREE_MONTHLY_ASKS`, D1 `ask_usage`, same hold/confirm
+  as reads via `QuotaStore(db, ASK_QUOTA)`), separate from paper reads; premium unlimited.
+  Exhausted → `quota_user` 429 + `retryAt`. Local answers are always free and offline.
+  `ai_requests.task` tells reads and asks apart (migration `0003_ask.sql`).
 - Remote Config (app): `ai_enabled`, `ai_proxy_url`, `ai_image_long_side`,
   `ai_image_target_kb`, `ai_timeout_seconds`, `free_monthly_quota` (display only),
-  `min_supported_version`. Worker vars in `worker/wrangler.jsonc`.
+  `ask_ai_enabled`, `free_monthly_asks` (display only), `premium_enabled`, `min_supported_version`. Worker vars in `worker/wrangler.jsonc`.
 - Worker checks: `cd worker && npm run typecheck && npm test` (plain vitest; D1 via
   wrangler's local platform proxy). Never deploy from Claude — the user runs `wrangler deploy`.
 - Prescriptions: store/find only, no medical interpretation. App rated 18+.

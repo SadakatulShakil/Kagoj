@@ -120,6 +120,15 @@ final class AiDisabledException extends AppException {
 }
 
 /// File system failure (disk full, missing file, permission).
+/// Google Play says the purchase isn't real / isn't ours (Worker
+/// `purchase_invalid`). Not retryable: the purchase is left unacknowledged,
+/// so Play refunds it.
+final class PurchaseInvalidException extends AppException {
+  const PurchaseInvalidException({super.cause, super.stackTrace});
+  @override
+  String get messageKey => 'premium.err_invalid';
+}
+
 final class StorageException extends AppException {
   const StorageException({super.cause, super.stackTrace});
   @override

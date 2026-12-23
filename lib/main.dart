@@ -12,6 +12,9 @@ import 'core/ai/worker_ai_provider.dart';
 import 'core/error/error_reporter.dart';
 import 'core/localization/locale_controller.dart';
 import 'core/network/network_controller.dart';
+import 'core/premium/premium_api.dart';
+import 'core/premium/premium_service.dart';
+import 'core/premium/store_gateway.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/file_storage_service.dart';
 import 'core/services/remote_config_service.dart';
@@ -52,11 +55,19 @@ void main() {
     Get.put(ThemeController(), permanent: true);
     final network = Get.put(NetworkController(), permanent: true);
     // The Worker picks the model; config + token are read per call.
-    Get.put<AiClient>(
-      WorkerAiProvider(
-        config: () => RemoteConfigService().ai,
-        idToken: AuthService().idToken,
-        isOffline: () => network.isOffline,
+    final worker = WorkerAiProvider(
+      config: () => RemoteConfigService().ai,
+      idToken: AuthService().idToken,
+      isOffline: () => network.isOffline,
+    );
+    Get.put<AiClient>(worker, permanent: true);
+    // Early, so a purchase delivered at start-up (pending / renewal) is seen.
+    Get.put(
+      PremiumService(
+        store: InAppPurchaseGateway(),
+        api: WorkerPremiumApi(worker),
+        onUpgraded: _onUpgraded,
+        offersEnabled: () => RemoteConfigService().ai.premiumEnabled,
       ),
       permanent: true,
     );
@@ -112,4 +123,14 @@ void _startReminders(DbService service) {
     ),
     permanent: true,
   );
+}
+
+/// Became premium: papers waiting for the monthly limit are read now.
+Future<void> _onUpgraded() async {
+  final db = (await DbService.ready).db;
+  final released = await db.aiJobsDao.releaseWaitingQuota();
+  ErrorReporter.log('Premium: released $released waiting job(s)');
+  if (Get.isRegistered<AiQueueService>()) {
+    unawaited(Get.find<AiQueueService>().kick());
+  }
 }

@@ -1,6 +1,8 @@
 import type { ReadUsage } from "./providers/types";
 
 export interface RequestLog {
+  /** Defaults to read_paper. */
+  task?: "read_paper" | "ask";
   uid: string;
   paperId: string | null;
   provider: string;
@@ -23,7 +25,7 @@ export interface RequestLog {
 export async function logRequest(db: D1Database, log: RequestLog, now: Date): Promise<void> {
   console.log(
     JSON.stringify({
-      event: "ai_read",
+      event: log.task === "ask" ? "ai_ask" : "ai_read",
       // uid prefix only: enough to spot abuse, not to identify a person.
       uid: log.uid.slice(0, 8),
       paperId: log.paperId,
@@ -45,8 +47,8 @@ export async function logRequest(db: D1Database, log: RequestLog, now: Date): Pr
     await db
       .prepare(
         `INSERT INTO ai_requests (created_at, uid, paper_id, provider, model, prompt_version, image_count,
-           image_bytes, input_tokens, output_tokens, neurons, est_usd, latency_ms, outcome, counted)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
+           image_bytes, input_tokens, output_tokens, neurons, est_usd, latency_ms, outcome, counted, task)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`,
       )
       .bind(
         now.getTime(),
@@ -64,6 +66,7 @@ export async function logRequest(db: D1Database, log: RequestLog, now: Date): Pr
         log.latencyMs,
         log.outcome,
         log.counted ? 1 : 0,
+        log.task ?? "read_paper",
       )
       .run();
   } catch (e) {

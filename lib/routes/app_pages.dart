@@ -1,11 +1,15 @@
 import 'package:get/get.dart';
 
+import '../features/ask/domen/binding/ask_binding.dart';
+import '../features/ask/presentation/pages/ask_page.dart';
 import '../features/capture/domen/binding/capture_binding.dart';
 import '../features/capture/presentation/pages/capture_review_page.dart';
 import '../features/onboarding/domen/binding/onboarding_binding.dart';
 import '../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../features/paper_detail/presentation/pages/page_viewer_page.dart';
 import '../features/paper_detail/presentation/pages/paper_detail_page.dart';
+import '../features/premium/domen/binding/premium_binding.dart';
+import '../features/premium/presentation/pages/premium_page.dart';
 import '../features/reminders/domen/binding/reminders_binding.dart';
 import '../features/reminders/presentation/pages/reminders_page.dart';
 import '../features/splash/domen/binding/splash_binding.dart';
@@ -47,6 +51,16 @@ abstract final class AppPages {
       name: AppRoutes.pageViewer,
       page: () => const PageViewerPage(),
       transition: Transition.fadeIn,
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.ask,
+      page: () => const AskPage(),
+      binding: AskBinding(),
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.premium,
+      page: () => const PremiumPage(),
+      binding: PremiumBinding(),
     ),
     GetPage<dynamic>(
       name: AppRoutes.reminders,

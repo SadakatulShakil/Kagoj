@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/error/app_exception.dart';
+import '../../../../core/premium/premium_service.dart';
 import '../../../../core/services/user_pref_service.dart';
 import '../../../../core/widgets/view_state.dart';
 import '../../../../database/app_database.dart';
@@ -12,6 +13,7 @@ import '../../../../database/enums.dart';
 import '../../../../database/search_text.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../capture/data/share_intent_service.dart';
+import '../../../premium/presentation/widgets/quota_paywall_sheet.dart';
 import '../../../reminders/domen/services/reminder_notification_service.dart';
 import '../../models/vault_filter.dart';
 
@@ -22,12 +24,22 @@ class VaultController extends GetxController {
     Future<AppDatabase> Function()? database,
     UserPrefService? prefs,
     this.searchDebounce = const Duration(milliseconds: 300),
+    void Function()? onLimitReached,
+    DateTime Function()? clock,
   }) : _database = database ?? (() async => (await DbService.ready).db),
-       _prefs = prefs ?? UserPrefService();
+       _prefs = prefs ?? UserPrefService(),
+       _onLimitReached = onLimitReached ?? showQuotaPaywallSheet,
+       _clock = clock ?? DateTime.now;
 
   final Future<AppDatabase> Function() _database;
   final UserPrefService _prefs;
   final Duration searchDebounce;
+  final void Function() _onLimitReached;
+  final DateTime Function() _clock;
+
+  /// Papers waiting because this month's free AI reads are used up (an
+  /// upgrade reads them now). Not the service's daily limit.
+  final waitingForQuota = 0.obs;
 
   final Rx<ViewState<List<Paper>>> state = Rx<ViewState<List<Paper>>>(
     const ViewState.loading(),
@@ -49,6 +61,7 @@ class VaultController extends GetxController {
   AppDatabase? _db;
   StreamSubscription<List<Paper>>? _papersSub;
   StreamSubscription<Map<PaperType, int>>? _countsSub;
+  StreamSubscription<int>? _waitingSub;
   Timer? _debounce;
 
   /// True when a search or chip narrows the list — an empty result then means
@@ -94,10 +107,36 @@ class VaultController extends GetxController {
         counts.assignAll,
         onError: (Object _) {}, // Chips are cosmetic; the list reports errors.
       );
+      await _waitingSub?.cancel();
+      _waitingSub = db.aiJobsDao.watchUserQuotaWaiting().listen(
+        _onWaiting,
+        onError: (Object _) {},
+      );
       await _subscribe();
     } catch (e, s) {
       state.value = ViewState.error(AppException.from(e, s));
     }
+  }
+
+  /// The first paper of a month to hit the limit (the "21st") gets the
+  /// sheet once; after that only the banner shows.
+  void _onWaiting(int n) {
+    final before = waitingForQuota.value;
+    waitingForQuota.value = n;
+    if (n == 0 || before > 0) return;
+    if (!Get.isRegistered<PremiumService>() ||
+        !Get.find<PremiumService>().showOffers) {
+      return;
+    }
+    final now = _clock();
+    final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    try {
+      if (_prefs.quotaSheetMonth == month) return;
+      unawaited(_prefs.setQuotaSheetMonth(month));
+    } on StateError {
+      return; // Prefs not initialised (tests).
+    }
+    _onLimitReached();
   }
 
   /// Swaps the list stream for the current query + filter.
@@ -203,6 +242,7 @@ class VaultController extends GetxController {
     _debounce?.cancel();
     unawaited(_papersSub?.cancel());
     unawaited(_countsSub?.cancel());
+    unawaited(_waitingSub?.cancel());
     searchText.dispose();
     super.onClose();
   }

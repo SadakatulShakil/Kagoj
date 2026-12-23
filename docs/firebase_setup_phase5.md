@@ -71,6 +71,9 @@ After that, **download google-services.json again** and replace
 | `ai_image_target_kb` | Number | `150` | Target size of that copy; quality steps down to fit |
 | `ai_timeout_seconds` | Number | `90` | How long the app waits for the Worker (keep below the Worker's 2-min quota hold) |
 | `free_monthly_quota` | Number | `20` | Shown in the app only; the Worker enforces its own value |
+| `ask_ai_enabled` | Boolean | `true` | Phase 9: the "Ask AI" button (local answers always work) |
+| `free_monthly_asks` | Number | `30` | Shown in the app only; the Worker enforces `FREE_MONTHLY_ASKS` |
+| `premium_enabled` | Boolean | `true` | Phase 10: show Premium offers (subscribers keep premium either way) |
 | `min_supported_version` | String | `1.0.0` | Older app versions must update |
 
 If you created `ai_model_primary`, `ai_model_fallback` or

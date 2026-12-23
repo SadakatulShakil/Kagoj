@@ -17,6 +17,11 @@ class UserPrefService {
   static const _kThemeMode = 'theme_mode';
   static const _kNotifRationaleShown = 'notification_rationale_shown';
   static const _kVaultLayout = 'vault_layout';
+  static const _kAskAiConsent = 'ask_ai_consent';
+  static const _kPremiumUntil = 'premium_until';
+  static const _kPremiumProduct = 'premium_product';
+  static const _kPremiumVerifyPending = 'premium_verify_pending';
+  static const _kQuotaSheetMonth = 'quota_sheet_month';
 
   SharedPreferences? _prefs;
   FlutterSecureStorage _secure = const FlutterSecureStorage(
@@ -69,6 +74,41 @@ class UserPrefService {
   /// Saved grid/list choice (`VaultLayout.name`), null until first toggle.
   String? get vaultLayout => _p.getString(_kVaultLayout);
   Future<void> setVaultLayout(String name) => _p.setString(_kVaultLayout, name);
+
+  // ── Ask ──────────────────────────────────────────────────────────────────
+  /// The user saw what "Ask AI" sends and agreed (asked once).
+  bool get askAiConsent => _p.getBool(_kAskAiConsent) ?? false;
+  Future<void> setAskAiConsent(bool value) => _p.setBool(_kAskAiConsent, value);
+
+  // ── Premium ──────────────────────────────────────────────────────────────
+  /// Last known premium end (cache; the Worker decides). Null = free.
+  DateTime? get premiumUntil {
+    final v = _p.getString(_kPremiumUntil);
+    return v == null ? null : DateTime.tryParse(v);
+  }
+
+  String? get premiumProduct => _p.getString(_kPremiumProduct);
+
+  Future<void> setPremium(DateTime? until, String? productId) async {
+    if (until == null) {
+      await _p.remove(_kPremiumUntil);
+      await _p.remove(_kPremiumProduct);
+    } else {
+      await _p.setString(_kPremiumUntil, until.toIso8601String());
+      if (productId != null) await _p.setString(_kPremiumProduct, productId);
+    }
+  }
+
+  /// A store purchase couldn't be verified yet (offline / Worker down):
+  /// re-deliver it with a restore on the next start.
+  bool get premiumVerifyPending => _p.getBool(_kPremiumVerifyPending) ?? false;
+  Future<void> setPremiumVerifyPending(bool value) =>
+      _p.setBool(_kPremiumVerifyPending, value);
+
+  /// `yyyy-MM` the "monthly AI limit reached" sheet was last shown.
+  String? get quotaSheetMonth => _p.getString(_kQuotaSheetMonth);
+  Future<void> setQuotaSheetMonth(String month) =>
+      _p.setString(_kQuotaSheetMonth, month);
 
   // ── Secure values ────────────────────────────────────────────────────────
   Future<String?> readSecure(String key) => _secure.read(key: key);

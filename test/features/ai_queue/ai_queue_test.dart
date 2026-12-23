@@ -34,6 +34,10 @@ class _FakeAiClient implements AiClient {
   Completer<void>? gate;
 
   @override
+  Future<Result<AiAskResult>> askPapers(AiAskRequest request) =>
+      throw UnimplementedError();
+
+  @override
   Future<Result<AiReadResult>> readPaper(AiReadRequest request) async {
     requests.add(request);
     await gate?.future;

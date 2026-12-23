@@ -220,6 +220,19 @@ class AiJobsDao extends DatabaseAccessor<AppDatabase> with _$AiJobsDaoMixin {
         ),
       );
 
+  /// Jobs parked because the user's monthly AI limit is used (not the
+  /// service's daily one) — what an upgrade would read right away.
+  Stream<int> watchUserQuotaWaiting() {
+    final count = aiJobs.id.count();
+    final q = selectOnly(aiJobs)
+      ..addColumns([count])
+      ..where(
+        aiJobs.status.equalsValue(AiStatus.waitingQuota) &
+            aiJobs.lastErrorCode.equals('quota_user'),
+      );
+    return q.watchSingle().map((r) => r.read(count) ?? 0);
+  }
+
   /// New month or upgrade: every parked job becomes runnable. Returns count.
   Future<int> releaseWaitingQuota() =>
       _bulkToPending((j) => j.status.equalsValue(AiStatus.waitingQuota));

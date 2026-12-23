@@ -43,17 +43,29 @@ class WorkerAiProvider implements AiClient {
   Future<Result<AiReadResult>> readPaper(AiReadRequest request) =>
       Result.guard(() => _read(request));
 
+  @override
+  Future<Result<AiAskResult>> askPapers(AiAskRequest request) =>
+      Result.guard(() async {
+        final config = _config();
+        if (!config.askAiEnabled) throw const AiDisabledException();
+        return call(
+          '/v1/ask',
+          jsonEncode({
+            'task': 'ask',
+            'requestId': request.requestId,
+            'locale': request.locale,
+            if (_appVersion.isNotEmpty) 'appVersion': _appVersion,
+            'question': request.question,
+            'papers': [for (final p in request.papers) p.toJson()],
+          }),
+          AiAskResult.fromJson,
+        );
+      });
+
   Future<AiReadResult> _read(AiReadRequest request) async {
-    final config = _config();
-    if (!config.enabled || config.proxyUrl.isEmpty) {
-      throw const AiDisabledException();
-    }
-    if (_isOffline()) throw const OfflineException();
     if (request.images.isEmpty) {
       throw const ValidationException('error.ai_rejected');
     }
-
-    final uri = Uri.parse(config.proxyUrl).resolve('/v1/read');
     final body = jsonEncode({
       'task': task,
       'paperId': request.paperId,
@@ -64,37 +76,55 @@ class WorkerAiProvider implements AiClient {
           {'mimeType': img.mimeType, 'data': base64Encode(img.bytes)},
       ],
     });
+    return call('/v1/read', body, AiReadResult.fromJson);
+  }
+
+  /// Calls the Worker at [path] with the ID token (401 → one forced
+  /// refresh): POST with [body], or GET when [body] is null. Returns the 200
+  /// body via [parse] or throws the mapped [AppException]. Shared with
+  /// `PremiumApi`; [requireAi] false skips the AI kill switch (premium works
+  /// while AI is off).
+  Future<T> call<T>(
+    String path,
+    String? body,
+    T Function(Map<String, dynamic>) parse, {
+    bool requireAi = true,
+  }) async {
+    final config = _config();
+    if (config.proxyUrl.isEmpty || (requireAi && !config.enabled)) {
+      throw const AiDisabledException();
+    }
+    if (_isOffline()) throw const OfflineException();
+    final uri = Uri.parse(config.proxyUrl).resolve(path);
     final timeout = Duration(seconds: config.timeoutSeconds);
 
-    var response = await _post(uri, body, await _idToken(), timeout);
+    var response = await _request(uri, body, await _idToken(), timeout);
     if (response.statusCode == 401) {
       // Token may have just expired: one forced refresh, then give up.
-      response = await _post(
+      response = await _request(
         uri,
         body,
         await _idToken(forceRefresh: true),
         timeout,
       );
     }
-    return _handle(response);
+    return _handle(response, parse);
   }
 
-  Future<http.Response> _post(
+  Future<http.Response> _request(
     Uri uri,
-    String body,
+    String? body,
     String token,
     Duration timeout,
   ) async {
+    final headers = {
+      HttpHeaders.authorizationHeader: 'Bearer $token',
+      HttpHeaders.contentTypeHeader: 'application/json',
+    };
     try {
-      return await _client
-          .post(
-            uri,
-            headers: {
-              HttpHeaders.authorizationHeader: 'Bearer $token',
-              HttpHeaders.contentTypeHeader: 'application/json',
-            },
-            body: body,
-          )
+      return await (body == null
+              ? _client.get(uri, headers: headers)
+              : _client.post(uri, headers: headers, body: body))
           .timeout(timeout);
     } on TimeoutException catch (e, s) {
       throw NetworkException(cause: e, stackTrace: s);
@@ -105,14 +135,14 @@ class WorkerAiProvider implements AiClient {
     }
   }
 
-  AiReadResult _handle(http.Response response) {
+  T _handle<T>(http.Response response, T Function(Map<String, dynamic>) parse) {
     if (response.statusCode == 200) {
       try {
         final json = jsonDecode(utf8.decode(response.bodyBytes));
         if (json is! Map<String, dynamic>) {
           throw const FormatException('not an object');
         }
-        return AiReadResult.fromJson(json);
+        return parse(json);
       } on FormatException catch (e, s) {
         throw InvalidAiResponseException(cause: e, stackTrace: s);
       } on TypeError catch (e, s) {
@@ -151,6 +181,7 @@ class WorkerAiProvider implements AiClient {
       'ai_disabled' => AiDisabledException(cause: cause),
       'safety_blocked' => AiSafetyBlockedException(cause: cause),
       'invalid_ai_response' => InvalidAiResponseException(cause: cause),
+      'purchase_invalid' => PurchaseInvalidException(cause: cause),
       // Our request was wrong: retrying the same bytes won't help.
       'bad_request' ||
       'too_large' => const ValidationException('error.ai_rejected'),

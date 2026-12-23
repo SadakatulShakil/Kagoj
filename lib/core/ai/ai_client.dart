@@ -14,6 +14,10 @@ import '../error/result.dart';
 /// `InvalidAiResponseException`, `ValidationException`.
 abstract interface class AiClient {
   Future<Result<AiReadResult>> readPaper(AiReadRequest request);
+
+  /// A question about the user's papers (phase 9, text only). Same errors;
+  /// `QuotaExceededException(isUserQuota)` = this month's AI questions used.
+  Future<Result<AiAskResult>> askPapers(AiAskRequest request);
 }
 
 @immutable
@@ -199,5 +203,118 @@ class AiReadResult {
       if (v.name == name) return v;
     }
     return fallback;
+  }
+}
+
+// ── Ask (phase 9) ─────────────────────────────────────────────────────────
+
+@immutable
+class AiAskField {
+  const AiAskField({
+    required this.label,
+    required this.value,
+    required this.valueType,
+  });
+
+  final String label;
+
+  /// ID-like values arrive here already masked (`••••4521`).
+  final String value;
+  final FieldValueType valueType;
+
+  Map<String, Object?> toJson() => {
+    'label': label,
+    'value': value,
+    'valueType': valueType.name,
+  };
+}
+
+/// One paper as the AI sees it: no image, no file, no OCR text.
+@immutable
+class AiAskPaper {
+  const AiAskPaper({
+    required this.id,
+    required this.type,
+    required this.title,
+    this.date,
+    this.fields = const [],
+  });
+
+  final String id;
+  final PaperType type;
+  final String title;
+
+  /// `yyyy-MM-dd`.
+  final String? date;
+  final List<AiAskField> fields;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'type': type.name,
+    'title': title,
+    'date': ?date,
+    'fields': [for (final f in fields) f.toJson()],
+  };
+}
+
+@immutable
+class AiAskRequest {
+  const AiAskRequest({
+    required this.requestId,
+    required this.question,
+    required this.locale,
+    required this.papers,
+  });
+
+  /// Same id on a retry, so the Worker counts the question once.
+  final String requestId;
+  final String question;
+  final String locale;
+  final List<AiAskPaper> papers;
+}
+
+@immutable
+class AiAskResult {
+  const AiAskResult({
+    required this.answer,
+    required this.found,
+    required this.paperIds,
+    this.quota,
+  });
+
+  final String answer;
+
+  /// False: the papers sent did not contain the answer.
+  final bool found;
+
+  /// Papers the answer used (only ids that were sent).
+  final List<String> paperIds;
+  final AiQuota? quota;
+
+  /// Parses the Worker's `/v1/ask` 200 body; [FormatException] if broken.
+  factory AiAskResult.fromJson(Map<String, dynamic> json) {
+    final r = json['result'];
+    if (r is! Map || r['answer'] is! String) {
+      throw const FormatException('missing result.answer');
+    }
+    final ids = r['paper_ids'];
+    final q = json['quota'];
+    return AiAskResult(
+      answer: (r['answer'] as String).trim(),
+      found: r['found'] != false,
+      paperIds: [
+        if (ids is List)
+          for (final id in ids)
+            if (id is String) id,
+      ],
+      quota: q is Map
+          ? AiQuota(
+              month: '${q['month'] ?? ''}',
+              used: (q['used'] as num?)?.toInt() ?? 0,
+              limit: (q['limit'] as num?)?.toInt() ?? 0,
+              premium: q['premium'] == true,
+            )
+          : null,
+    );
   }
 }

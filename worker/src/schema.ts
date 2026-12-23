@@ -160,3 +160,81 @@ export function parsePaperRead(raw: unknown): PaperRead {
   }
   return { ...top.data, fields, reminders };
 }
+
+// ── Ask (phase 9) ───────────────────────────────────────────────────────────
+
+export const ASK_LIMITS = {
+  question: 500,
+  papers: 8,
+  fieldsPerPaper: 20,
+  title: 120,
+  label: 80,
+  value: 200,
+  answer: 1200,
+} as const;
+
+const ID = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
+
+/** What the app sends: the question and a summary of matching papers (no images). */
+export const AskRequestSchema = z.object({
+  task: z.literal("ask"),
+  requestId: ID,
+  locale: z.enum(["bn", "en"]).catch("bn"),
+  appVersion: z.string().max(32).optional(),
+  question: z.string().trim().min(1).max(ASK_LIMITS.question),
+  papers: z
+    .array(
+      z.object({
+        id: ID,
+        type: z.enum(PAPER_TYPES).catch("other"),
+        title: z.string().max(ASK_LIMITS.title),
+        date: z.string().refine(isRealDate).optional(),
+        fields: z
+          .array(
+            z.object({
+              label: z.string().max(ASK_LIMITS.label),
+              value: z.string().max(ASK_LIMITS.value),
+              valueType: z.enum(VALUE_TYPES).catch("text"),
+            }),
+          )
+          .max(ASK_LIMITS.fieldsPerPaper),
+      }),
+    )
+    .max(ASK_LIMITS.papers),
+});
+export type AskRequest = z.output<typeof AskRequestSchema>;
+
+export const ASK_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["answer", "found", "paper_ids"],
+  properties: {
+    answer: { type: "string", description: "Short answer in the user's language" },
+    found: { type: "boolean", description: "false when the papers do not contain the answer" },
+    paper_ids: { type: "array", items: { type: "string" }, description: "ids of the papers the answer uses" },
+  },
+} as const;
+
+export interface AskResult {
+  answer: string;
+  found: boolean;
+  paper_ids: string[];
+}
+
+const AskResultSchema = z.object({
+  answer: z.string().transform((s) => s.trim().slice(0, ASK_LIMITS.answer)).pipe(z.string().min(1)),
+  found: z.boolean().catch(true),
+  paper_ids: z.array(z.unknown()).catch([]),
+});
+
+/** Validates the model's answer; cited ids are kept only if they were sent. */
+export function parseAskResult(raw: unknown, sentIds: ReadonlySet<string>): AskResult {
+  const r = AskResultSchema.safeParse(raw);
+  if (!r.success) {
+    throw new AppError("invalid_ai_response", `ask schema: ${r.error.issues[0]?.path.join(".") ?? "?"}`);
+  }
+  const ids = [
+    ...new Set(r.data.paper_ids.filter((id): id is string => typeof id === "string" && sentIds.has(id))),
+  ];
+  return { answer: r.data.answer, found: r.data.found, paper_ids: ids };
+}

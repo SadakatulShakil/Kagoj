@@ -1,8 +1,8 @@
 import { AppError, nextUtcMidnight } from "../errors";
 import { numVar, type Env } from "../env";
-import { SYSTEM_PROMPT, userPrompt } from "../prompt";
-import { extractJsonObject, parsePaperRead } from "../schema";
-import type { AiProvider, ReadInput, ReadOutput, ReadUsage, UsageCarrier } from "./types";
+import { ASK_SYSTEM_PROMPT, askUserPrompt, SYSTEM_PROMPT, userPrompt } from "../prompt";
+import { extractJsonObject, parseAskResult, parsePaperRead } from "../schema";
+import type { AiProvider, AskInput, AskOutput, ReadInput, ReadOutput, ReadUsage, UsageCarrier } from "./types";
 
 export const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
@@ -37,29 +37,53 @@ export class WorkersAiProvider implements AiProvider {
       image_url: { url: `data:${img.mimeType};base64,${img.base64}` },
     }));
     content.push({ type: "text", text: userPrompt(input.locale, input.images.length, input.now) });
+    const { value, usage } = await this.generate(SYSTEM_PROMPT, content, input.maxOutputTokens, input.now, (text) =>
+      parsePaperRead(extractJsonObject(text)),
+    );
+    return { result: value, model: this.model, usage };
+  }
 
+  async ask(input: AskInput): Promise<AskOutput> {
+    const sent = new Set(input.request.papers.map((p) => p.id));
+    const { value, usage } = await this.generate(
+      ASK_SYSTEM_PROMPT,
+      askUserPrompt(input.request, input.now),
+      input.maxOutputTokens,
+      input.now,
+      (text) => parseAskResult(extractJsonObject(text), sent),
+    );
+    return { result: value, model: this.model, usage };
+  }
+
+  /** One chat completion; [parse] errors carry the usage so cost is logged. */
+  private async generate<T>(
+    system: string,
+    content: string | Record<string, unknown>[],
+    maxOutputTokens: number,
+    now: Date,
+    parse: (text: string) => T,
+  ): Promise<{ value: T; usage: ReadUsage }> {
     let raw: WorkersAiResponse;
     try {
       raw = (await this.run(this.model, {
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: system },
           { role: "user", content },
         ],
-        max_tokens: input.maxOutputTokens,
-        max_completion_tokens: input.maxOutputTokens,
+        max_tokens: maxOutputTokens,
+        max_completion_tokens: maxOutputTokens,
         temperature: 0,
         // Gemma 4 reasons by default and spent the whole output budget on it
-        // (finish_reason "length", JSON cut off). Extraction needs no reasoning.
+        // (finish_reason "length", JSON cut off). These tasks need no reasoning.
         chat_template_kwargs: { enable_thinking: false },
       })) as WorkersAiResponse;
     } catch (e) {
-      throw mapWorkersAiError(e, input.now);
+      throw mapWorkersAiError(e, now);
     }
 
     const usage = this.usageOf(raw);
     try {
-      const text = textOf(raw);
-      return { result: parsePaperRead(extractJsonObject(text)), model: this.model, usage };
+      return { value: parse(textOf(raw)), usage };
     } catch (e) {
       const err = e instanceof AppError ? e : new AppError("invalid_ai_response", "unreadable output", undefined, e);
       (err as AppError & UsageCarrier).usage = usage;

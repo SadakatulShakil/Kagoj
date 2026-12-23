@@ -11,6 +11,9 @@ class AiConfig {
     this.imageTargetKb = 150,
     this.timeoutSeconds = 90,
     this.freeMonthlyQuota = 20,
+    this.askAiEnabled = true,
+    this.freeMonthlyAsks = 30,
+    this.premiumEnabled = true,
   });
 
   /// Kill switch. False = papers still save, AI reading waits.
@@ -30,6 +33,16 @@ class AiConfig {
 
   /// For display only — the Worker enforces the real limit.
   final int freeMonthlyQuota;
+
+  /// "Ask AI" in the Ask screen (local answers always work).
+  final bool askAiEnabled;
+
+  /// For display only — the Worker enforces `FREE_MONTHLY_ASKS`.
+  final int freeMonthlyAsks;
+
+  /// Shows Premium offers (upgrade banners, sheet, page buy buttons).
+  /// Existing subscribers keep premium either way.
+  final bool premiumEnabled;
 }
 
 /// Firebase Remote Config with in-code defaults. Never throws: without
@@ -45,6 +58,9 @@ class RemoteConfigService {
   static const kAiImageTargetKb = 'ai_image_target_kb';
   static const kAiTimeoutSeconds = 'ai_timeout_seconds';
   static const kFreeMonthlyQuota = 'free_monthly_quota';
+  static const kAskAiEnabled = 'ask_ai_enabled';
+  static const kFreeMonthlyAsks = 'free_monthly_asks';
+  static const kPremiumEnabled = 'premium_enabled';
   static const kMinSupportedVersion = 'min_supported_version';
 
   static const defaults = AiConfig();
@@ -56,6 +72,9 @@ class RemoteConfigService {
     kAiImageTargetKb: 150,
     kAiTimeoutSeconds: 90,
     kFreeMonthlyQuota: 20,
+    kAskAiEnabled: true,
+    kFreeMonthlyAsks: 30,
+    kPremiumEnabled: true,
     kMinSupportedVersion: '1.0.0',
   };
 
@@ -93,6 +112,9 @@ class RemoteConfigService {
         imageTargetKb: _positive(rc.getInt(kAiImageTargetKb), 150),
         timeoutSeconds: _positive(rc.getInt(kAiTimeoutSeconds), 90),
         freeMonthlyQuota: _positive(rc.getInt(kFreeMonthlyQuota), 20),
+        askAiEnabled: rc.getBool(kAskAiEnabled),
+        freeMonthlyAsks: _positive(rc.getInt(kFreeMonthlyAsks), 30),
+        premiumEnabled: rc.getBool(kPremiumEnabled),
       );
     } catch (e) {
       debugPrint('RemoteConfigService.ai: $e');

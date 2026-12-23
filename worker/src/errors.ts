@@ -9,6 +9,7 @@ export const ERROR_STATUS = {
   too_large: 413,
   safety_blocked: 422,
   quota_user: 429,
+  purchase_invalid: 402,
   invalid_ai_response: 502,
   quota_service: 503,
   ai_disabled: 503,

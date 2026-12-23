@@ -26,6 +26,16 @@
     "FIREBASE_PROJECT_ID": "kagoj-64762",
     // Free AI reads per user per month (Asia/Dhaka calendar month).
     "FREE_MONTHLY_QUOTA": "20",
+    // Ask (phase 9): AI questions per month, separate from paper reads.
+    "FREE_MONTHLY_ASKS": "30",
+    "MAX_ASK_BODY_BYTES": "16384",
+    "MAX_ASK_OUTPUT_TOKENS": "600",
+    // Premium (phase 10): fair-use caps per month, and the Play products that grant it.
+    // PLAY_SERVICE_ACCOUNT_JSON is a secret: wrangler secret put PLAY_SERVICE_ACCOUNT_JSON
+    "PREMIUM_MONTHLY_READS": "300",
+    "PREMIUM_MONTHLY_ASKS": "300",
+    "PLAY_PACKAGE_NAME": "com.xpresolab.kagoj",
+    "PREMIUM_PRODUCT_IDS": "kagoj_premium_monthly,kagoj_premium_yearly",
     // Base64 of one ~1024px JPEG is ~200 KB; 1.5 MB leaves room for 2–3 pages.
     "MAX_IMAGE_BYTES": "1500000",
     "MAX_IMAGES": "1",

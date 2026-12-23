@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/premium/premium_service.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/theme/app_fonts.dart';
@@ -11,6 +12,7 @@ import '../../../../database/app_database.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../capture/presentation/widgets/add_paper_sheet.dart';
 import '../../../paper_detail/presentation/widgets/paper_detail_view.dart';
+import '../../../premium/presentation/widgets/premium_widgets.dart';
 import '../../domen/controllers/vault_controller.dart';
 import '../../models/vault_filter.dart';
 import '../widgets/paper_grid_card.dart';
@@ -40,6 +42,12 @@ class VaultPage extends StatelessWidget {
       appBar: AppBar(
         title: Text('vault.title'.tr),
         actions: [
+          IconButton(
+            key: const Key('vault_ask'),
+            tooltip: 'ask.title'.tr,
+            onPressed: () => Get.toNamed<void>(AppRoutes.ask),
+            icon: const Icon(Icons.question_answer_outlined),
+          ),
           IconButton(
             key: const Key('vault_reminders'),
             tooltip: 'reminder.upcoming_title'.tr,
@@ -125,8 +133,20 @@ class _Browse extends StatelessWidget {
       final showTools = c.counts.isNotEmpty || filtering;
       final selected = twoPane ? c.selectedId.value : null;
       void onOpen(Paper p) => twoPane ? c.select(p) : c.open(p);
+      final waiting = c.waitingForQuota.value;
+      final offers =
+          Get.isRegistered<PremiumService>() &&
+          Get.find<PremiumService>().showOffers;
       return Column(
         children: [
+          if (waiting > 0 && offers)
+            Padding(
+              padding: EdgeInsets.fromLTRB(12.w, 8.h, 12.w, 0),
+              child: UpgradeBanner(
+                count: waiting,
+                onTap: () => Get.toNamed<void>(AppRoutes.premium),
+              ),
+            ),
           if (showTools) ...[
             Padding(
               padding: EdgeInsets.fromLTRB(12.w, 8.h, 12.w, 4.h),

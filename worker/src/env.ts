@@ -9,6 +9,16 @@ export interface Env {
   MAX_IMAGE_BYTES?: string;
   MAX_IMAGES?: string;
   MAX_OUTPUT_TOKENS?: string;
+  FREE_MONTHLY_ASKS?: string;
+  PREMIUM_MONTHLY_READS?: string;
+  PREMIUM_MONTHLY_ASKS?: string;
+  PLAY_PACKAGE_NAME?: string;
+  /** Comma-separated subscription product ids that grant premium. */
+  PREMIUM_PRODUCT_IDS?: string;
+  /** Wrangler secret: the Play service account's JSON key. */
+  PLAY_SERVICE_ACCOUNT_JSON?: string;
+  MAX_ASK_BODY_BYTES?: string;
+  MAX_ASK_OUTPUT_TOKENS?: string;
 
   WORKERS_AI_MODEL?: string;
   NEURONS_PER_M_INPUT?: string;

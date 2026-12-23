@@ -16,7 +16,14 @@ const NOW = new Date("2026-12-21T10:00:00Z");
 const IMAGE = "A".repeat(400);
 
 function provider(behaviour: () => Promise<ReadOutput>): AiProvider {
-  return { name: "workers-ai", model: "test-model", read: behaviour };
+  return {
+    name: "workers-ai",
+    model: "test-model",
+    read: behaviour,
+    ask: async () => {
+      throw new Error("not used");
+    },
+  };
 }
 
 const ok = provider(async () => ({

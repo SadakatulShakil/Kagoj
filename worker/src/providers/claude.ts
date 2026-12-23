@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { AppError } from "../errors";
 import { numVar, type Env } from "../env";
-import { SYSTEM_PROMPT, userPrompt } from "../prompt";
-import { extractJsonObject, PAPER_READ_JSON_SCHEMA, parsePaperRead } from "../schema";
-import type { AiProvider, ReadInput, ReadOutput, ReadUsage, UsageCarrier } from "./types";
+import { ASK_SYSTEM_PROMPT, askUserPrompt, SYSTEM_PROMPT, userPrompt } from "../prompt";
+import { ASK_JSON_SCHEMA, extractJsonObject, PAPER_READ_JSON_SCHEMA, parseAskResult, parsePaperRead } from "../schema";
+import type { AiProvider, AskInput, AskOutput, ReadInput, ReadOutput, ReadUsage, UsageCarrier } from "./types";
 
 export const DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5";
 
@@ -41,18 +41,47 @@ export class ClaudeProvider implements AiProvider {
       source: { type: "base64", media_type: img.mimeType, data: img.base64 },
     }));
     content.push({ type: "text", text: userPrompt(input.locale, input.images.length, input.now) });
+    const { value, model, usage } = await this.generate(
+      SYSTEM_PROMPT,
+      content,
+      PAPER_READ_JSON_SCHEMA,
+      input.maxOutputTokens,
+      (text) => parsePaperRead(extractJsonObject(text)),
+    );
+    return { result: value, model, usage };
+  }
 
+  async ask(input: AskInput): Promise<AskOutput> {
+    const sent = new Set(input.request.papers.map((p) => p.id));
+    const { value, model, usage } = await this.generate(
+      ASK_SYSTEM_PROMPT,
+      [{ type: "text", text: askUserPrompt(input.request, input.now) }],
+      ASK_JSON_SCHEMA,
+      input.maxOutputTokens,
+      (text) => parseAskResult(extractJsonObject(text), sent),
+    );
+    return { result: value, model, usage };
+  }
+
+  /** One structured-output message; [parse] errors carry the usage. */
+  private async generate<T>(
+    system: string,
+    content: Anthropic.ContentBlockParam[],
+    schema: object,
+    maxOutputTokens: number,
+    parse: (text: string) => T,
+  ): Promise<{ value: T; model: string; usage: ReadUsage }> {
     let message: Anthropic.Message;
     try {
       message = await this.create({
         model: this.model,
-        max_tokens: Math.max(input.maxOutputTokens, MIN_CLAUDE_MAX_TOKENS),
-        system: SYSTEM_PROMPT,
+        max_tokens: Math.max(maxOutputTokens, MIN_CLAUDE_MAX_TOKENS),
+        system,
         messages: [{ role: "user", content }],
-        // Extraction is routine work: low effort keeps thinking (and cost) small.
+        // Routine work: low effort keeps thinking (and cost) small.
         output_config: {
           effort: "low",
-          format: { type: "json_schema", schema: PAPER_READ_JSON_SCHEMA as unknown as Record<string, unknown> },
+          format: { type: "json_schema", schema: schema as unknown as Record<string, unknown> },
         },
       });
     } catch (e) {
@@ -71,7 +100,7 @@ export class ClaudeProvider implements AiProvider {
         .filter((b): b is Anthropic.TextBlock => b.type === "text")
         .map((b) => b.text)
         .join("");
-      return { result: parsePaperRead(extractJsonObject(text)), model: message.model, usage };
+      return { value: parse(text), model: message.model, usage };
     } catch (e) {
       const err = e instanceof AppError ? e : new AppError("invalid_ai_response", "unreadable output", undefined, e);
       (err as AppError & UsageCarrier).usage = usage;

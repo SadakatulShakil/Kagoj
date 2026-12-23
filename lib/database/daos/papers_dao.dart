@@ -354,6 +354,47 @@ class PapersDao extends DatabaseAccessor<AppDatabase> with _$PapersDaoMixin {
     ).watch();
   }
 
+  /// Papers matching ANY of [terms] (prefix, OR), best match first — for
+  /// Ask, where a question's words rarely all appear on one paper.
+  Future<List<Paper>> searchAny(
+    Iterable<String> terms, {
+    PaperType? type,
+    int limit = 20,
+  }) async {
+    final parts = [
+      for (final t in terms)
+        if (SearchText.toMatchQuery(t) case final m?) '($m)',
+    ];
+    if (parts.isEmpty) return const [];
+    return _searchQuery(
+      parts.join(' OR '),
+      type: type,
+      favoritesOnly: false,
+      limit: limit,
+    ).get();
+  }
+
+  /// Fields of several papers at once, by paper id (sorted like [getFields]).
+  Future<Map<String, List<PaperField>>> fieldsFor(
+    Iterable<String> paperIds,
+  ) async {
+    final ids = paperIds.toSet();
+    if (ids.isEmpty) return const {};
+    final rows =
+        await (select(paperFields)
+              ..where((f) => f.paperId.isIn(ids))
+              ..orderBy([
+                (f) => OrderingTerm.asc(f.sortOrder),
+                (f) => OrderingTerm.asc(f.label),
+              ]))
+            .get();
+    final out = <String, List<PaperField>>{};
+    for (final f in rows) {
+      (out[f.paperId] ??= []).add(f);
+    }
+    return out;
+  }
+
   Selectable<Paper> _searchQuery(
     String match, {
     PaperType? type,

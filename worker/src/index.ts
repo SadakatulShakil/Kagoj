@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { ask } from "./ask";
 import { verifyFirebaseIdToken, type FirebaseUser } from "./auth";
 import { AppError, errorResponse } from "./errors";
 import { intVar, type Env } from "./env";
-import { PROMPT_VERSION, TASKS } from "./prompt";
+import { ASK_PROMPT_VERSION, PROMPT_VERSION } from "./prompt";
+import { createPlayApi, premiumStatus, verifyPurchase, type PlayApi } from "./premium";
 import { createProvider } from "./providers";
 import type { AiProvider, ReadUsage, UsageCarrier } from "./providers/types";
 import { QuotaStore, type Reservation } from "./quota";
@@ -11,7 +13,7 @@ import { logRequest } from "./usage";
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 const ReadRequestSchema = z.object({
-  task: z.enum(TASKS),
+  task: z.literal("read_paper"),
   paperId: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
   locale: z.enum(["bn", "en"]).catch("bn"),
   appVersion: z.string().max(32).optional(),
@@ -29,6 +31,7 @@ export interface Deps {
   now?: () => Date;
   verify?: (authorization: string | null, projectId: string) => Promise<FirebaseUser>;
   provider?: (env: Env) => AiProvider;
+  play?: (env: Env) => PlayApi;
 }
 
 export default {
@@ -41,11 +44,33 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext, 
   const url = new URL(request.url);
   try {
     if (url.pathname === "/health" && request.method === "GET") {
-      return Response.json({ ok: true, provider: env.AI_PROVIDER || "workers-ai", promptVersion: PROMPT_VERSION });
+      return Response.json({
+        ok: true,
+        provider: env.AI_PROVIDER || "workers-ai",
+        promptVersion: PROMPT_VERSION,
+        askPromptVersion: ASK_PROMPT_VERSION,
+      });
     }
     if (url.pathname === "/v1/read") {
       if (request.method !== "POST") throw new AppError("bad_request", "POST only");
       return await read(request, env, ctx, deps);
+    }
+    // Premium works even while AI is switched off (no AI_ENABLED check).
+    if (url.pathname === "/v1/premium/verify") {
+      if (request.method !== "POST") throw new AppError("bad_request", "POST only");
+      const user = await authenticate(request, env, deps);
+      return await verifyPurchase(request, env, user, (deps.play ?? createPlayApi)(env), deps.now?.() ?? new Date());
+    }
+    if (url.pathname === "/v1/premium/status") {
+      if (request.method !== "GET") throw new AppError("bad_request", "GET only");
+      const user = await authenticate(request, env, deps);
+      return await premiumStatus(env, user, deps.now?.() ?? new Date());
+    }
+    if (url.pathname === "/v1/ask") {
+      if (request.method !== "POST") throw new AppError("bad_request", "POST only");
+      const now = deps.now?.() ?? new Date();
+      const user = await authorize(request, env, deps);
+      return await ask(request, env, ctx, user, (deps.provider ?? createProvider)(env), now);
     }
     throw new AppError("not_found");
   } catch (e) {
@@ -57,19 +82,27 @@ export async function handle(request: Request, env: Env, ctx: ExecutionContext, 
   }
 }
 
+function authenticate(request: Request, env: Env, deps: Deps): Promise<FirebaseUser> {
+  const verify = deps.verify ?? ((a, p) => verifyFirebaseIdToken(a, p));
+  return verify(request.headers.get("authorization"), env.FIREBASE_PROJECT_ID);
+}
+
+/** Auth first (callers without a token get nothing, not even validation detail), then the kill switch. */
+async function authorize(request: Request, env: Env, deps: Deps): Promise<FirebaseUser> {
+  const user = await authenticate(request, env, deps);
+  if ((env.AI_ENABLED ?? "true").toLowerCase() === "false") {
+    throw new AppError("ai_disabled", "AI is switched off");
+  }
+  return user;
+}
+
 async function read(request: Request, env: Env, ctx: ExecutionContext, deps: Deps): Promise<Response> {
   const now = deps.now?.() ?? new Date();
   const started = Date.now();
   const maxImageBytes = intVar(env.MAX_IMAGE_BYTES, 1_500_000);
   const maxImages = intVar(env.MAX_IMAGES, 1);
 
-  // Auth first: anonymous callers get nothing, not even validation detail.
-  const verify = deps.verify ?? ((a, p) => verifyFirebaseIdToken(a, p));
-  const user = await verify(request.headers.get("authorization"), env.FIREBASE_PROJECT_ID);
-
-  if ((env.AI_ENABLED ?? "true").toLowerCase() === "false") {
-    throw new AppError("ai_disabled", "AI reading is switched off");
-  }
+  const user = await authorize(request, env, deps);
 
   // Base64 is 4/3 of the bytes; allow JSON overhead on top.
   const maxBody = Math.ceil((maxImageBytes * 4) / 3) + 16_384;
@@ -111,7 +144,7 @@ async function read(request: Request, env: Env, ctx: ExecutionContext, deps: Dep
 
   let reservation: Reservation;
   try {
-    reservation = await quota.reserve(user.uid, body.paperId, limit, now);
+    reservation = await quota.reserve(user.uid, body.paperId, limit, now, intVar(env.PREMIUM_MONTHLY_READS, 300));
   } catch (e) {
     if (e instanceof AppError) {
       ctx.waitUntil(

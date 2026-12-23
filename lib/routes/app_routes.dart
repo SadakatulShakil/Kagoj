@@ -5,6 +5,12 @@ abstract final class AppRoutes {
   static const home = '/home';
   static const capture = '/capture';
 
+  /// Questions about the user's papers (phase 9).
+  static const ask = '/ask';
+
+  /// Kagoj Premium: plans, buy / restore, subscription (phase 10).
+  static const premium = '/premium';
+
   /// Upcoming reminders across all papers.
   static const reminders = '/reminders';
 

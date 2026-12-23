@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:kagoj/core/ai/ai_client.dart';
 import 'package:kagoj/core/ai/worker_ai_provider.dart';
 import 'package:kagoj/core/error/app_exception.dart';
+import 'package:kagoj/core/premium/premium_api.dart';
 import 'package:kagoj/core/services/remote_config_service.dart';
 import 'package:kagoj/database/enums.dart';
 
@@ -81,6 +82,9 @@ Future<AppException> _failure(WorkerAiProvider p) async =>
     (await p.readPaper(_request)).errorOrNull!;
 
 void main() {
+  _askTests();
+  _premiumTests();
+
   test(
     'POSTs task, paper, base64 image and bearer token; parses result',
     () async {
@@ -218,5 +222,167 @@ void main() {
       isA<AiDisabledException>(),
     );
     expect(calls, 0);
+  });
+}
+
+void _askTests() {
+  const ask = AiAskRequest(
+    requestId: 'msg-1',
+    question: 'ডেসকো বিল কবে?',
+    locale: 'bn',
+    papers: [
+      AiAskPaper(
+        id: 'p1',
+        type: PaperType.bill,
+        title: 'ডেসকো বিল',
+        date: '2026-11-30',
+        fields: [
+          AiAskField(
+            label: 'শেষ তারিখ',
+            value: '2026-12-28',
+            valueType: FieldValueType.date,
+          ),
+        ],
+      ),
+    ],
+  );
+
+  group('askPapers', () {
+    test('POSTs text only to /v1/ask and parses the answer', () async {
+      late http.Request sent;
+      final p = _provider((req) async {
+        sent = req;
+        return _json(200, {
+          'result': {
+            'answer': '২৮ ডিসেম্বর',
+            'found': true,
+            'paper_ids': ['p1', 7],
+          },
+          'quota': {'month': '2026-12', 'used': 4, 'limit': 30},
+        });
+      });
+      final r = (await p.askPapers(ask)).getOrThrow();
+      expect(sent.url.toString(), 'https://ai.example.dev/v1/ask');
+      expect(
+        sent.headers[HttpHeaders.authorizationHeader],
+        'Bearer cached-token',
+      );
+      final body = jsonDecode(sent.body) as Map<String, dynamic>;
+      expect(
+        body.keys,
+        containsAll(['task', 'requestId', 'question', 'papers']),
+      );
+      expect(body['task'], 'ask');
+      expect(body.containsKey('images'), isFalse);
+      expect((body['papers'] as List).single, {
+        'id': 'p1',
+        'type': 'bill',
+        'title': 'ডেসকো বিল',
+        'date': '2026-11-30',
+        'fields': [
+          {'label': 'শেষ তারিখ', 'value': '2026-12-28', 'valueType': 'date'},
+        ],
+      });
+      expect(r.answer, '২৮ ডিসেম্বর');
+      expect(r.paperIds, ['p1']);
+      expect(r.quota?.limit, 30);
+    });
+
+    test('quota_user → user quota exception with retryAt', () async {
+      final p = _provider(
+        (_) async => _error(429, 'quota_user', retryAt: '2026-12-31T18:00:00Z'),
+      );
+      final e = (await p.askPapers(ask)).errorOrNull;
+      expect(e, isA<QuotaExceededException>());
+      expect((e! as QuotaExceededException).isUserQuota, isTrue);
+    });
+
+    test('switched off by ask_ai_enabled or offline: no request', () async {
+      var calls = 0;
+      Future<http.Response> handler(http.Request _) async {
+        calls++;
+        return _json(200, {});
+      }
+
+      final off = _provider(
+        handler,
+        config: const AiConfig(proxyUrl: 'https://x.dev', askAiEnabled: false),
+      );
+      expect(
+        (await off.askPapers(ask)).errorOrNull,
+        isA<AiDisabledException>(),
+      );
+      final offline = _provider(handler, offline: true);
+      expect(
+        (await offline.askPapers(ask)).errorOrNull,
+        isA<OfflineException>(),
+      );
+      expect(calls, 0);
+    });
+
+    test('a 200 without an answer is an invalid AI response', () async {
+      final p = _provider((_) async => _json(200, {'result': {}}));
+      expect(
+        (await p.askPapers(ask)).errorOrNull,
+        isA<InvalidAiResponseException>(),
+      );
+    });
+  });
+}
+
+void _premiumTests() {
+  group('premium transport', () {
+    test('works while AI is switched off; status is a GET', () async {
+      final seen = <String>[];
+      final api = WorkerPremiumApi(
+        _provider(
+          (req) async {
+            seen.add('${req.method} ${req.url.path}');
+            if (req.url.path == '/v1/premium/verify') {
+              expect(jsonDecode(req.body), {
+                'platform': 'android',
+                'productId': 'kagoj_premium_yearly',
+                'purchaseToken': 'tok',
+              });
+            }
+            return _json(200, {
+              'premium': true,
+              'premiumUntil': '2027-12-20T00:00:00.000Z',
+              'productId': 'kagoj_premium_yearly',
+              'reads': {'used': 1, 'limit': 300},
+            });
+          },
+          config: const AiConfig(
+            proxyUrl: 'https://ai.example.dev',
+            enabled: false,
+          ),
+        ),
+      );
+      final v = await api.verify(
+        productId: 'kagoj_premium_yearly',
+        purchaseToken: 'tok',
+      );
+      expect(v.premium, isTrue);
+      final s = await api.status();
+      expect(s.reads?.limit, 300);
+      expect(seen, ['POST /v1/premium/verify', 'GET /v1/premium/status']);
+    });
+
+    test('purchase_invalid → PurchaseInvalidException', () async {
+      final api = WorkerPremiumApi(
+        _provider((_) async => _error(402, 'purchase_invalid')),
+      );
+      await expectLater(
+        api.verify(productId: 'kagoj_premium_monthly', purchaseToken: 'x'),
+        throwsA(isA<PurchaseInvalidException>()),
+      );
+    });
+
+    test('offline is still offline', () async {
+      final api = WorkerPremiumApi(
+        _provider((_) async => _json(200, {}), offline: true),
+      );
+      await expectLater(api.status(), throwsA(isA<OfflineException>()));
+    });
   });
 }

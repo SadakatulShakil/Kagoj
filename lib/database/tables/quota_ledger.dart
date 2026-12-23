@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
 
 /// One row per paper successfully AI-read in a month. Unique (month, paper)
-/// so retries and re-reads never double-count. Local mirror of the
-/// Firestore increment-only counter (phase 10).
+/// so retries and re-reads never double-count. Local, for display only: the
+/// real monthly limit is the Worker's D1 `quota_usage` (see `/v1/premium/status`).
 @DataClassName('QuotaEntry')
 class QuotaLedger extends Table {
   IntColumn get id => integer().autoIncrement()();

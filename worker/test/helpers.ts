@@ -13,7 +13,7 @@ export async function testDb(): Promise<{ db: D1Database; dispose: () => Promise
     remoteBindings: false,
     envFiles: [],
   });
-  const sql = ["0001_init.sql", "0002_quota_confirm.sql"]
+  const sql = ["0001_init.sql", "0002_quota_confirm.sql", "0003_ask.sql", "0004_premium.sql"]
     .map((f) => readFileSync(here(`../migrations/${f}`), "utf8"))
     .join(";\n");
   const statements = sql

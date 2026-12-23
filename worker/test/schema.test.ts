@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "../src/errors";
-import { extractJsonObject, PAPER_READ_JSON_SCHEMA, PAPER_TYPES, parsePaperRead } from "../src/schema";
+import { extractJsonObject, PAPER_READ_JSON_SCHEMA, PAPER_TYPES, parseAskResult, parsePaperRead } from "../src/schema";
 import { validRead } from "./helpers";
 
 describe("parsePaperRead", () => {
@@ -63,5 +63,18 @@ describe("extractJsonObject", () => {
       expect((e as AppError).code).toBe("invalid_ai_response");
     }
     expect(() => extractJsonObject("{broken")).toThrow(AppError);
+  });
+});
+
+describe("parseAskResult", () => {
+  it("keeps only sent ids, de-duplicated; trims the answer", async () => {
+    
+    const r = parseAskResult({ answer: "  ok  ", found: true, paper_ids: ["a", "a", "x", 3] }, new Set(["a"]));
+    expect(r).toEqual({ answer: "ok", found: true, paper_ids: ["a"] });
+  });
+
+  it("a missing answer is invalid_ai_response", async () => {
+    
+    expect(() => parseAskResult({ found: false }, new Set())).toThrow(/ask schema/);
   });
 });
