@@ -178,6 +178,63 @@ void main() {
     );
   });
 
+  group('vault queries', () {
+    test('favoritesOnly narrows the list and the search', () async {
+      final fav = await db.papersDao.createPaper(
+        samplePaper(title: 'gas bill', type: PaperType.bill),
+      );
+      await db.papersDao.createPaper(
+        samplePaper(title: 'gas receipt', type: PaperType.receipt),
+      );
+      await db.papersDao.setFavorite(fav, true);
+
+      final favs = await db.papersDao.watchPapers(favoritesOnly: true).first;
+      expect(favs.map((p) => p.id), [fav]);
+      final hits = await db.papersDao.search('gas', favoritesOnly: true);
+      expect(hits.map((p) => p.id), [fav]);
+      expect(
+        await db.papersDao
+            .watchSearch('gas', type: PaperType.receipt, favoritesOnly: true)
+            .first,
+        isEmpty,
+      );
+    });
+
+    test(
+      'watchSearch re-emits when a paper starts or stops matching',
+      () async {
+        final id = await db.papersDao.createPaper(samplePaper(title: ''));
+        final emissions = <List<String>>[];
+        final sub = db.papersDao
+            .watchSearch('desco')
+            .listen((r) => emissions.add(r.map((p) => p.id).toList()));
+        await pumpEventQueue();
+        expect(emissions.last, isEmpty);
+
+        // e.g. an AI read landing while results are on screen.
+        await db.papersDao.applyAiRead(
+          id,
+          type: PaperType.bill,
+          title: 'DESCO bill',
+          summary: '',
+          fields: const [],
+        );
+        await pumpEventQueue();
+        expect(emissions.last, [id]);
+
+        await db.papersDao.softDelete(id);
+        await pumpEventQueue();
+        expect(emissions.last, isEmpty);
+        await sub.cancel();
+      },
+    );
+
+    test('watchSearch with nothing searchable is an empty result', () async {
+      await db.papersDao.createPaper(samplePaper(title: 'x'));
+      expect(await db.papersDao.watchSearch('  ** ').first, isEmpty);
+    });
+  });
+
   group('fields', () {
     test(
       'replaceFields keeps user-edited values (AI never overwrites a human)',

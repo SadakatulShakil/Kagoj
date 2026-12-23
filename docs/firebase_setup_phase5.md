@@ -69,7 +69,7 @@ After that, **download google-services.json again** and replace
 | `ai_proxy_url` | String | *(empty for now)* | Worker URL. Empty = AI waits |
 | `ai_image_long_side` | Number | `1024` | Long side (px) of the copy sent for reading |
 | `ai_image_target_kb` | Number | `150` | Target size of that copy; quality steps down to fit |
-| `ai_timeout_seconds` | Number | `45` | How long the app waits for the Worker |
+| `ai_timeout_seconds` | Number | `90` | How long the app waits for the Worker (keep below the Worker's 2-min quota hold) |
 | `free_monthly_quota` | Number | `20` | Shown in the app only; the Worker enforces its own value |
 | `min_supported_version` | String | `1.0.0` | Older app versions must update |
 

@@ -9,7 +9,7 @@ class AiConfig {
     this.proxyUrl = '',
     this.imageLongSide = 1024,
     this.imageTargetKb = 150,
-    this.timeoutSeconds = 45,
+    this.timeoutSeconds = 90,
     this.freeMonthlyQuota = 20,
   });
 
@@ -54,7 +54,7 @@ class RemoteConfigService {
     kAiProxyUrl: '',
     kAiImageLongSide: 1024,
     kAiImageTargetKb: 150,
-    kAiTimeoutSeconds: 45,
+    kAiTimeoutSeconds: 90,
     kFreeMonthlyQuota: 20,
     kMinSupportedVersion: '1.0.0',
   };
@@ -91,7 +91,7 @@ class RemoteConfigService {
         proxyUrl: rc.getString(kAiProxyUrl).trim(),
         imageLongSide: _positive(rc.getInt(kAiImageLongSide), 1024),
         imageTargetKb: _positive(rc.getInt(kAiImageTargetKb), 150),
-        timeoutSeconds: _positive(rc.getInt(kAiTimeoutSeconds), 45),
+        timeoutSeconds: _positive(rc.getInt(kAiTimeoutSeconds), 90),
         freeMonthlyQuota: _positive(rc.getInt(kFreeMonthlyQuota), 20),
       );
     } catch (e) {

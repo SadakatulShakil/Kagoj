@@ -142,7 +142,7 @@ class AppTranslations extends Translations {
     'notification.open_settings': 'সেটিংস খুলুন',
     'notification.start': 'শুরু করুন',
 
-    // Vault (placeholder until phase 6)
+    // Vault
     'vault.title': 'আমার কাগজ',
     'vault.empty_title': 'এখনো কোনো কাগজ নেই',
     'vault.empty_message': 'প্রথম কাগজের ছবি তুলুন — বাকিটা কাগজ সামলাবে।',
@@ -150,6 +150,28 @@ class AppTranslations extends Translations {
     'vault.pages': '@count পাতা',
     'vault.retry_ai': 'আবার চেষ্টা',
     'vault.fill_manually': 'নিজে লিখুন',
+    'vault.search_hint': 'কাগজ খুঁজুন — নাম, প্রতিষ্ঠান, নম্বর…',
+    'vault.search_clear': 'খোঁজা মুছুন',
+    'vault.filter_all': 'সব',
+    'vault.filter_favorites': 'প্রিয়',
+    'vault.no_results_title': 'কিছু পাওয়া যায়নি',
+    'vault.no_results_message': 'অন্য শব্দ দিয়ে খুঁজুন বা ফিল্টার বদলান।',
+    'vault.clear_filters': 'ফিল্টার মুছুন',
+    'vault.layout_grid': 'গ্রিড আকারে দেখুন',
+    'vault.layout_list': 'তালিকা আকারে দেখুন',
+    'vault.favorite_add': 'প্রিয়তে রাখুন',
+    'vault.favorite_remove': 'প্রিয় থেকে সরান',
+
+    // Paper
+    'paper.not_found': 'কাগজটি পাওয়া যায়নি',
+    'paper.issuer': 'প্রতিষ্ঠান',
+    'paper.document_date': 'কাগজের তারিখ',
+    'paper.amount': 'টাকার পরিমাণ',
+    'paper.added_on': 'যোগ করা হয়েছে',
+    'paper.details': 'তথ্য',
+    'paper.no_details': 'এখনো কোনো তথ্য নেই।',
+    'paper.page_of': 'পাতা @page / @count',
+    'paper.pdf_label': 'PDF · @pages',
 
     // Manual entry
     'manual.title': 'নিজে তথ্য লিখুন',
@@ -344,7 +366,7 @@ class AppTranslations extends Translations {
     'notification.open_settings': 'Open settings',
     'notification.start': 'Get started',
 
-    // Vault (placeholder until phase 6)
+    // Vault
     'vault.title': 'My papers',
     'vault.empty_title': 'No papers yet',
     'vault.empty_message':
@@ -353,6 +375,28 @@ class AppTranslations extends Translations {
     'vault.pages': '@count pages',
     'vault.retry_ai': 'Try again',
     'vault.fill_manually': 'Fill in yourself',
+    'vault.search_hint': 'Search papers — name, issuer, number…',
+    'vault.search_clear': 'Clear search',
+    'vault.filter_all': 'All',
+    'vault.filter_favorites': 'Favourites',
+    'vault.no_results_title': 'Nothing found',
+    'vault.no_results_message': 'Try other words or change the filters.',
+    'vault.clear_filters': 'Clear filters',
+    'vault.layout_grid': 'Show as grid',
+    'vault.layout_list': 'Show as list',
+    'vault.favorite_add': 'Add to favourites',
+    'vault.favorite_remove': 'Remove from favourites',
+
+    // Paper
+    'paper.not_found': 'Paper not found',
+    'paper.issuer': 'Issuer',
+    'paper.document_date': 'Paper date',
+    'paper.amount': 'Amount',
+    'paper.added_on': 'Added on',
+    'paper.details': 'Details',
+    'paper.no_details': 'No details yet.',
+    'paper.page_of': 'Page @page of @count',
+    'paper.pdf_label': 'PDF · @pages',
 
     // Manual entry
     'manual.title': 'Enter details yourself',

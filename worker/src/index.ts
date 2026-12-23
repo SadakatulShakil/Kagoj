@@ -128,10 +128,13 @@ async function read(request: Request, env: Env, ctx: ExecutionContext, deps: Dep
       maxOutputTokens: intVar(env.MAX_OUTPUT_TOKENS, 2048),
       now,
     });
+    // Awaited before responding: if the client already hung up, the paper stays
+    // uncounted (the app never got the result and will read it again).
+    const counted = reservation.held && (await quota.confirm(user.uid, body.paperId, reservation.month, now));
     ctx.waitUntil(
       logRequest(
         env.DB,
-        { ...base, model: out.model, usage: out.usage, latencyMs: Date.now() - started, outcome: "ok", counted: reservation.isNew },
+        { ...base, model: out.model, usage: out.usage, latencyMs: Date.now() - started, outcome: "ok", counted },
         now,
       ),
     );
@@ -150,7 +153,7 @@ async function read(request: Request, env: Env, ctx: ExecutionContext, deps: Dep
     });
   } catch (e) {
     const err = e instanceof AppError ? e : new AppError("upstream_error", "provider failed", undefined, e);
-    if (reservation.isNew) await quota.release(user.uid, body.paperId, reservation.month);
+    if (reservation.held) await quota.release(user.uid, body.paperId, reservation.month);
     const usage: ReadUsage | null = (err as AppError & UsageCarrier).usage ?? null;
     ctx.waitUntil(
       logRequest(env.DB, { ...base, usage, latencyMs: Date.now() - started, outcome: err.code, counted: false }, now),

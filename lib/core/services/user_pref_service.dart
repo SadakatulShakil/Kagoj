@@ -16,6 +16,7 @@ class UserPrefService {
   static const _kOnboarded = 'has_onboarded';
   static const _kThemeMode = 'theme_mode';
   static const _kNotifRationaleShown = 'notification_rationale_shown';
+  static const _kVaultLayout = 'vault_layout';
 
   SharedPreferences? _prefs;
   FlutterSecureStorage _secure = const FlutterSecureStorage(
@@ -63,6 +64,11 @@ class UserPrefService {
   };
   Future<void> setThemeMode(ThemeMode mode) =>
       _p.setString(_kThemeMode, mode.name);
+
+  // ── Vault ────────────────────────────────────────────────────────────────
+  /// Saved grid/list choice (`VaultLayout.name`), null until first toggle.
+  String? get vaultLayout => _p.getString(_kVaultLayout);
+  Future<void> setVaultLayout(String name) => _p.setString(_kVaultLayout, name);
 
   // ── Secure values ────────────────────────────────────────────────────────
   Future<String?> readSecure(String key) => _secure.read(key: key);

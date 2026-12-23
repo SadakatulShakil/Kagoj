@@ -67,6 +67,8 @@ describe("POST /v1/read", () => {
     expect(json.quota).toMatchObject({ month: "2026-12", used: 1, limit: 2, premium: false });
     const log = await db.prepare("SELECT * FROM ai_requests WHERE paper_id = 'p1'").first<Record<string, unknown>>();
     expect(log).toMatchObject({ outcome: "ok", counted: 1, neurons: 2.27, input_tokens: 100 });
+    const row = await db.prepare("SELECT confirmed FROM quota_usage WHERE paper_id = 'p1'").first<number>("confirmed");
+    expect(row).toBe(1);
   });
 
   it("returns quota_user (429 + retryAt) once the free quota is used", async () => {

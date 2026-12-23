@@ -16,9 +16,12 @@ export function nextDhakaMonthStart(now: Date): string {
   return new Date(startUtc).toISOString();
 }
 
+/** How long an unconfirmed slot keeps counting (a read takes ~10 s; the app gives up at 90 s). */
+export const QUOTA_HOLD_MS = 2 * 60 * 1000;
+
 export interface Reservation {
-  /** True when this request took a new slot (and must release it on failure). */
-  isNew: boolean;
+  /** This request holds an unconfirmed slot: confirm on success, release on failure. */
+  held: boolean;
   premium: boolean;
   month: string;
   used: number;
@@ -28,10 +31,11 @@ export interface Reservation {
 /**
  * Monthly free quota per uid, kept in D1.
  *
- * A slot is reserved atomically *before* the model runs (one INSERT that
- * only succeeds while the count is under the limit), and released if the
- * read fails — so concurrent requests can't overshoot and failures are free.
- * Re-reading a paper already counted this month is free.
+ * A slot is held (unconfirmed) atomically *before* the model runs — one INSERT
+ * that only succeeds while the live count is under the limit, so concurrent
+ * requests can't overshoot. Success confirms it; failure releases it. A request
+ * cancelled mid-read (client hung up) never runs either, so an unconfirmed slot
+ * stops counting after [QUOTA_HOLD_MS]. Re-reading a confirmed paper is free.
  */
 export class QuotaStore {
   constructor(private readonly db: D1Database) {}
@@ -48,38 +52,72 @@ export class QuotaStore {
     const month = dhakaMonth(now);
     const premium = await this.isPremium(uid, now);
     const cap = premium ? Number.MAX_SAFE_INTEGER : limit;
+    const t = now.getTime();
+    const staleBefore = t - QUOTA_HOLD_MS;
 
-    const insert = await this.db
-      .prepare(
-        `INSERT OR IGNORE INTO quota_usage (uid, month, paper_id, created_at)
-         SELECT ?1, ?2, ?3, ?4
-         WHERE (SELECT COUNT(*) FROM quota_usage WHERE uid = ?1 AND month = ?2) < ?5`,
-      )
-      .bind(uid, month, paperId, now.getTime(), cap)
+    // Expired holds (cancelled requests) give their slot back.
+    await this.db
+      .prepare("DELETE FROM quota_usage WHERE uid = ?1 AND month = ?2 AND confirmed = 0 AND created_at <= ?3")
+      .bind(uid, month, staleBefore)
       .run();
-    const isNew = (insert.meta.changes ?? 0) > 0;
+
+    const existing = await this.db
+      .prepare("SELECT confirmed FROM quota_usage WHERE uid = ?1 AND month = ?2 AND paper_id = ?3")
+      .bind(uid, month, paperId)
+      .first<number>("confirmed");
+
+    let held: boolean;
+    if (existing === 1) {
+      held = false; // already counted: re-read is free
+    } else if (existing === 0) {
+      // A retry of a read still held by an earlier (maybe cancelled) request: take it over.
+      await this.db
+        .prepare("UPDATE quota_usage SET created_at = ?4 WHERE uid = ?1 AND month = ?2 AND paper_id = ?3 AND confirmed = 0")
+        .bind(uid, month, paperId, t)
+        .run();
+      held = true;
+    } else {
+      const insert = await this.db
+        .prepare(
+          `INSERT OR IGNORE INTO quota_usage (uid, month, paper_id, created_at, confirmed)
+           SELECT ?1, ?2, ?3, ?4, 0
+           WHERE (SELECT COUNT(*) FROM quota_usage WHERE uid = ?1 AND month = ?2) < ?5`,
+        )
+        .bind(uid, month, paperId, t, cap)
+        .run();
+      if ((insert.meta.changes ?? 0) === 0) {
+        throw new AppError("quota_user", `free quota ${limit} used for ${month}`, nextDhakaMonthStart(now));
+      }
+      held = true;
+    }
 
     const used =
       (await this.db
         .prepare("SELECT COUNT(*) AS n FROM quota_usage WHERE uid = ?1 AND month = ?2")
         .bind(uid, month)
         .first<number>("n")) ?? 0;
-
-    if (!isNew) {
-      const already = await this.db
-        .prepare("SELECT 1 AS x FROM quota_usage WHERE uid = ?1 AND month = ?2 AND paper_id = ?3")
-        .bind(uid, month, paperId)
-        .first<number>("x");
-      if (already == null) {
-        throw new AppError("quota_user", `free quota ${limit} used for ${month}`, nextDhakaMonthStart(now));
-      }
-    }
-    return { isNew, premium, month, used, limit };
+    return { held, premium, month, used, limit };
   }
 
+  /**
+   * Counts the paper after a successful read. Upsert: the hold may have been
+   * released by an overlapping failed request. True when newly counted.
+   */
+  async confirm(uid: string, paperId: string, month: string, now: Date): Promise<boolean> {
+    const r = await this.db
+      .prepare(
+        `INSERT INTO quota_usage (uid, month, paper_id, created_at, confirmed) VALUES (?1, ?2, ?3, ?4, 1)
+         ON CONFLICT (uid, month, paper_id) DO UPDATE SET confirmed = 1 WHERE confirmed = 0`,
+      )
+      .bind(uid, month, paperId, now.getTime())
+      .run();
+    return (r.meta.changes ?? 0) > 0;
+  }
+
+  /** Gives back an unconfirmed hold; never un-counts a confirmed paper. */
   async release(uid: string, paperId: string, month: string): Promise<void> {
     await this.db
-      .prepare("DELETE FROM quota_usage WHERE uid = ?1 AND month = ?2 AND paper_id = ?3")
+      .prepare("DELETE FROM quota_usage WHERE uid = ?1 AND month = ?2 AND paper_id = ?3 AND confirmed = 0")
       .bind(uid, month, paperId)
       .run();
   }

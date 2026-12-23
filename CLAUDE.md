@@ -47,8 +47,12 @@ the phone; the Worker never stores images.
 5. **ai_queue** ✅: `AiClient`/`WorkerAiProvider`/`AiImagePreparer`, `/worker`, and
    `features/ai_queue/` (processor, runner, WorkManager, `AiQueueService`, manual entry) —
    rules in "AI queue" below
-6. **vault (home)**: grid/list, filter by type, search
-7. **paper_detail**: zoomable viewer, editable fields, per-paper reminders
+6. **vault (home)** ✅: grid/list (saved in prefs), chips (All · Favourites · types with
+   counts), debounced FTS search via `PapersDao.watchSearch` (live, so AI reads show up);
+   "no results" ≠ "empty vault". Tap → `/paper/:id`
+7. **paper_detail**: zoomable viewer, editable fields, per-paper reminders. Phase 6 left a
+   read-only `features/paper_detail/` (live paper + fields, side-by-side ≥ 840dp) — extend it
+   in place; then retire the temporary manual entry page
 8. **reminders**: upcoming list; reschedule after reboot
 9. **ask**: answer from local DB first (offline); AI (a new Worker task) only when local data can't answer
 10. **premium**: `in_app_purchase` subs (monthly/yearly), paywall at 21st paper/month,
@@ -93,7 +97,11 @@ the phone; the Worker never stores images.
   Worker; bump `PROMPT_VERSION` in `worker/src/prompt.ts` when they change.
 - Worker request flow: verify Firebase ID token (Google JWKS, `aud`/`iss` = `kagoj-64762`)
   → `AI_ENABLED` → validate body → reserve a quota slot in D1 → provider → validate result →
-  log usage. A failed read releases its slot; re-reading a counted paper is free.
+  log usage. The slot is held unconfirmed while the model runs and confirmed on success;
+  a failed read releases it, and a hold left by a cancelled request (app timed out) stops
+  counting after 2 min (`QUOTA_HOLD_MS`). Re-reading a counted paper is free. Workers AI
+  runs with `enable_thinking: false` (Gemma 4 otherwise spends the whole output budget
+  reasoning). App `ai_timeout_seconds` = 90, kept below the hold.
 - Provider switch: `AI_PROVIDER` var — `workers-ai` (default; `WORKERS_AI_MODEL`, currently
   `@cf/google/gemma-4-26b-a4b-it`, schema in the prompt) or `claude` (`claude-haiku-5-5`,
   structured output, `ANTHROPIC_API_KEY` as a wrangler secret). Both validate with the same

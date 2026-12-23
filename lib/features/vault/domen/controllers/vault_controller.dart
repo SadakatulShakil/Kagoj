@@ -1,32 +1,63 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/error/app_exception.dart';
+import '../../../../core/services/user_pref_service.dart';
 import '../../../../core/widgets/view_state.dart';
 import '../../../../database/app_database.dart';
 import '../../../../database/db_service.dart';
+import '../../../../database/enums.dart';
+import '../../../../database/search_text.dart';
+import '../../../../routes/app_routes.dart';
 import '../../../capture/data/share_intent_service.dart';
+import '../../models/vault_filter.dart';
 
-/// TEMPORARY (phase 4): a plain newest-first list so capture can be checked
-/// on a device. Phase 6 replaces this with the real vault (grid, filter,
-/// search).
+/// Home: every paper, as a grid or list, narrowed by type / favourites chips
+/// and full-text search. All local — works offline.
 class VaultController extends GetxController {
-  VaultController({Future<AppDatabase> Function()? database})
-    : _database = database ?? (() async => (await DbService.ready).db);
+  VaultController({
+    Future<AppDatabase> Function()? database,
+    UserPrefService? prefs,
+    this.searchDebounce = const Duration(milliseconds: 300),
+  }) : _database = database ?? (() async => (await DbService.ready).db),
+       _prefs = prefs ?? UserPrefService();
 
   final Future<AppDatabase> Function() _database;
+  final UserPrefService _prefs;
+  final Duration searchDebounce;
 
   final Rx<ViewState<List<Paper>>> state = Rx<ViewState<List<Paper>>>(
     const ViewState.loading(),
   );
 
-  StreamSubscription<List<Paper>>? _sub;
+  /// Visible papers per type (chip counts). Empty until the DB answers.
+  final counts = <PaperType, int>{}.obs;
+  final filter = const VaultFilter().obs;
+  final layout = VaultLayout.grid.obs;
+
+  /// The search the list currently reflects (after the debounce).
+  final activeQuery = ''.obs;
+
+  final searchText = TextEditingController();
+
+  AppDatabase? _db;
+  StreamSubscription<List<Paper>>? _papersSub;
+  StreamSubscription<Map<PaperType, int>>? _countsSub;
+  Timer? _debounce;
+
+  /// True when a search or chip narrows the list — an empty result then means
+  /// "nothing matches", not "vault is empty".
+  bool get isFiltering =>
+      filter.value.isActive ||
+      SearchText.toMatchQuery(activeQuery.value) != null;
 
   @override
   void onInit() {
     super.onInit();
-    unawaited(_listen());
+    layout.value = _readLayout();
+    unawaited(_open());
   }
 
   @override
@@ -38,28 +69,128 @@ class VaultController extends GetxController {
     }
   }
 
-  Future<void> _listen() async {
-    await _sub?.cancel();
-    state.value = const ViewState.loading();
+  VaultLayout _readLayout() {
     try {
-      final db = await _database();
-      _sub = db.papersDao.watchPapers().listen(
-        (papers) => state.value = ViewState.fromValue(papers),
-        onError: (Object e, StackTrace s) =>
-            state.value = ViewState.error(AppException.from(e, s)),
-      );
-    } catch (e, s) {
-      state.value = ViewState.error(
-        e is AppException ? e : DatabaseException(cause: e, stackTrace: s),
-      );
+      return VaultLayout.parse(_prefs.vaultLayout);
+    } on StateError {
+      return VaultLayout.grid; // Prefs not initialised (tests).
     }
   }
 
-  Future<void> retry() => _listen();
+  Future<void> _open() async {
+    state.value = const ViewState.loading();
+    try {
+      final db = _db = await _database();
+      await _countsSub?.cancel();
+      _countsSub = db.papersDao.watchCountsByType().listen(
+        counts.assignAll,
+        onError: (Object _) {}, // Chips are cosmetic; the list reports errors.
+      );
+      await _subscribe();
+    } catch (e, s) {
+      state.value = ViewState.error(AppException.from(e, s));
+    }
+  }
+
+  /// Swaps the list stream for the current query + filter.
+  Future<void> _subscribe() async {
+    final db = _db;
+    if (db == null) return;
+    await _papersSub?.cancel();
+    final f = filter.value;
+    final query = activeQuery.value;
+    final stream = SearchText.toMatchQuery(query) == null
+        ? db.papersDao.watchPapers(type: f.type, favoritesOnly: f.favoritesOnly)
+        : db.papersDao.watchSearch(
+            query,
+            type: f.type,
+            favoritesOnly: f.favoritesOnly,
+          );
+    _papersSub = stream.listen(
+      (papers) => state.value = ViewState.fromValue(papers),
+      onError: (Object e, StackTrace s) =>
+          state.value = ViewState.error(AppException.from(e, s)),
+    );
+  }
+
+  Future<void> retry() => _db == null ? _open() : _subscribe();
+
+  // ── Search ───────────────────────────────────────────────────────────────
+
+  /// Called on every keystroke; the list follows [searchDebounce] later.
+  void onSearchChanged(String text) {
+    _debounce?.cancel();
+    _debounce = Timer(searchDebounce, () => _applyQuery(text));
+  }
+
+  /// Keyboard "search" button: apply immediately.
+  void onSearchSubmitted(String text) {
+    _debounce?.cancel();
+    _applyQuery(text);
+  }
+
+  void _applyQuery(String text) {
+    if (text == activeQuery.value) return;
+    activeQuery.value = text;
+    unawaited(_subscribe());
+  }
+
+  void clearSearch() {
+    searchText.clear();
+    onSearchSubmitted('');
+  }
+
+  // ── Filters ──────────────────────────────────────────────────────────────
+
+  /// Type chip: selects it, or clears it when already selected.
+  void selectType(PaperType type) => _setFilter(filter.value.toggleType(type));
+
+  /// "All" chip: no type, no favourites-only.
+  void showAll() => _setFilter(const VaultFilter());
+
+  void toggleFavorites() => _setFilter(filter.value.toggleFavorites());
+
+  /// "Clear filters" on the no-results view: search and chips.
+  void clearAll() {
+    _debounce?.cancel();
+    searchText.clear();
+    activeQuery.value = '';
+    _setFilter(const VaultFilter(), force: true);
+  }
+
+  void _setFilter(VaultFilter next, {bool force = false}) {
+    if (!force && next == filter.value) return;
+    filter.value = next;
+    unawaited(_subscribe());
+  }
+
+  // ── Layout / actions ─────────────────────────────────────────────────────
+
+  void toggleLayout() {
+    layout.value = layout.value == VaultLayout.grid
+        ? VaultLayout.list
+        : VaultLayout.grid;
+    try {
+      unawaited(_prefs.setVaultLayout(layout.value.name));
+    } on StateError {
+      // Prefs not initialised (tests): keep the in-memory choice.
+    }
+  }
+
+  Future<void> toggleFavorite(Paper paper) async {
+    final db = _db;
+    if (db == null) return;
+    await db.papersDao.setFavorite(paper.id, !paper.isFavorite);
+  }
+
+  void open(Paper paper) => Get.toNamed<void>(AppRoutes.paperFor(paper.id));
 
   @override
   void onClose() {
-    unawaited(_sub?.cancel());
+    _debounce?.cancel();
+    unawaited(_papersSub?.cancel());
+    unawaited(_countsSub?.cancel());
+    searchText.dispose();
     super.onClose();
   }
 }

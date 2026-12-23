@@ -208,18 +208,24 @@ class PapersDao extends DatabaseAccessor<AppDatabase> with _$PapersDaoMixin {
 
   // ── Reads ─────────────────────────────────────────────────────────────────
 
-  SimpleSelectStatement<$PapersTable, Paper> _visible({PaperType? type}) {
+  SimpleSelectStatement<$PapersTable, Paper> _visible({
+    PaperType? type,
+    bool favoritesOnly = false,
+  }) {
     final q = select(papers)..where((p) => p.isDeleted.equals(false));
     if (type != null) q.where((p) => p.type.equalsValue(type));
+    if (favoritesOnly) q.where((p) => p.isFavorite.equals(true));
     return q..orderBy([
       (p) => OrderingTerm.desc(p.createdAt),
       (p) => OrderingTerm.asc(p.id),
     ]);
   }
 
-  /// Vault list, newest first; optionally filtered by [type].
-  Stream<List<Paper>> watchPapers({PaperType? type}) =>
-      _visible(type: type).watch();
+  /// Vault list, newest first; optionally filtered by [type] / favourites.
+  Stream<List<Paper>> watchPapers({
+    PaperType? type,
+    bool favoritesOnly = false,
+  }) => _visible(type: type, favoritesOnly: favoritesOnly).watch();
 
   Future<List<Paper>> getPapers({PaperType? type}) =>
       _visible(type: type).get();
@@ -264,15 +270,49 @@ class PapersDao extends DatabaseAccessor<AppDatabase> with _$PapersDaoMixin {
   Future<List<Paper>> search(
     String query, {
     PaperType? type,
+    bool favoritesOnly = false,
     int limit = 50,
   }) async {
     final match = SearchText.toMatchQuery(query);
     if (match == null) return const [];
-    final typeFilter = type == null ? '' : 'AND p.type = ?';
-    final rows = await customSelect(
+    return _searchQuery(
+      match,
+      type: type,
+      favoritesOnly: favoritesOnly,
+      limit: limit,
+    ).get();
+  }
+
+  /// [search] as a stream: re-runs whenever papers or the index change
+  /// (e.g. an AI read lands while results are on screen).
+  Stream<List<Paper>> watchSearch(
+    String query, {
+    PaperType? type,
+    bool favoritesOnly = false,
+    int limit = 50,
+  }) {
+    final match = SearchText.toMatchQuery(query);
+    if (match == null) return Stream.value(const []);
+    return _searchQuery(
+      match,
+      type: type,
+      favoritesOnly: favoritesOnly,
+      limit: limit,
+    ).watch();
+  }
+
+  Selectable<Paper> _searchQuery(
+    String match, {
+    PaperType? type,
+    required bool favoritesOnly,
+    required int limit,
+  }) {
+    final typeFilter = type == null ? '' : 'AND p.type = ? ';
+    final favFilter = favoritesOnly ? 'AND p.is_favorite = 1 ' : '';
+    return customSelect(
       'SELECT p.* FROM papers_fts '
       'INNER JOIN papers p ON p.id = papers_fts.paper_id '
-      'WHERE papers_fts MATCH ? AND p.is_deleted = 0 $typeFilter '
+      'WHERE papers_fts MATCH ? AND p.is_deleted = 0 $typeFilter$favFilter'
       'ORDER BY bm25(papers_fts), p.created_at DESC '
       'LIMIT ?',
       variables: [
@@ -281,8 +321,7 @@ class PapersDao extends DatabaseAccessor<AppDatabase> with _$PapersDaoMixin {
         Variable.withInt(limit),
       ],
       readsFrom: {papers, papersFts},
-    ).get();
-    return Future.wait(rows.map((r) => papers.mapFromRow(r)));
+    ).asyncMap(papers.mapFromRow);
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────

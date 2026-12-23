@@ -6,6 +6,8 @@ import '../features/capture/domen/binding/capture_binding.dart';
 import '../features/capture/presentation/pages/capture_review_page.dart';
 import '../features/onboarding/domen/binding/onboarding_binding.dart';
 import '../features/onboarding/presentation/pages/onboarding_page.dart';
+import '../features/paper_detail/domen/binding/paper_detail_binding.dart';
+import '../features/paper_detail/presentation/pages/paper_detail_page.dart';
 import '../features/splash/domen/binding/splash_binding.dart';
 import '../features/splash/presentation/pages/splash_page.dart';
 import '../features/vault/domen/binding/vault_binding.dart';
@@ -36,6 +38,11 @@ abstract final class AppPages {
       page: () => const CaptureReviewPage(),
       binding: CaptureBinding(),
       transition: Transition.downToUp,
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.paper,
+      page: () => const PaperDetailPage(),
+      binding: PaperDetailBinding(),
     ),
     GetPage<dynamic>(
       name: AppRoutes.manualEntry,

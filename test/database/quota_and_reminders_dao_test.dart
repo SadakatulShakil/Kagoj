@@ -193,10 +193,10 @@ void main() {
           ),
         ]);
         final active = await db.remindersDao.allActive();
-        expect(
-          active.map((r) => r.title).toList()..sort(),
-          ['Pay bill', 'mine'],
-        );
+        expect(active.map((r) => r.title).toList()..sort(), [
+          'Pay bill',
+          'mine',
+        ]);
         expect(
           (await db.remindersDao.getById(userReminder.id))!.isDeleted,
           isFalse,
