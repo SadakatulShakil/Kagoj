@@ -8,6 +8,7 @@ import '../../../../core/theme/app_fonts.dart';
 import '../../../../core/widgets/async_state_builder.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../../database/app_database.dart';
+import '../../../../routes/app_routes.dart';
 import '../../../capture/presentation/widgets/add_paper_sheet.dart';
 import '../../../paper_detail/presentation/widgets/paper_detail_view.dart';
 import '../../domen/controllers/vault_controller.dart';
@@ -39,6 +40,12 @@ class VaultPage extends StatelessWidget {
       appBar: AppBar(
         title: Text('vault.title'.tr),
         actions: [
+          IconButton(
+            key: const Key('vault_reminders'),
+            tooltip: 'reminder.upcoming_title'.tr,
+            onPressed: () => Get.toNamed<void>(AppRoutes.reminders),
+            icon: const Icon(Icons.alarm_rounded),
+          ),
           Obx(() {
             final grid = c.layout.value == VaultLayout.grid;
             return IconButton(

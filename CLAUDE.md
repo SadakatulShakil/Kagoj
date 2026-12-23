@@ -56,7 +56,15 @@ the phone; the Worker never stores images.
    Edit form → `PapersDao.applyUserEdits` (only changed/new fields become `isUserEdited`;
    saving a `failed` paper cancels its job). Reminder sheet saves `source = user` (an edited
    AI reminder survives re-reads). Delete = `softDelete` + remove the paper's files
-8. **reminders**: upcoming list; reschedule after reboot
+8. **reminders** ✅: `ReminderScheduler.sync()` (`features/reminders/data/`) reconciles the
+   DB with the OS's pending notifications (payload = reminder/paper id + signature of time,
+   repeat, text, language): soonest 60 only (iOS cap 64), inexact alarms (no exact-alarm
+   permission), monthly/yearly repeat OS-side. UI isolate: `ReminderNotificationService`
+   syncs on any reminders/papers change (debounced), resume and language change; taps open
+   the paper after `markReady` (vault `onReady`). WorkManager syncs after a drain with done
+   jobs. Reboot/app update: the plugin's boot receiver. `/reminders` = upcoming list
+   (Overdue / Today / Next 7 days / Later). Notification text uses `AppTranslations.text`
+   (no GetX in the background isolate)
 9. **ask**: answer from local DB first (offline); AI (a new Worker task) only when local data can't answer
 10. **premium**: `in_app_purchase` subs (monthly/yearly), paywall at 21st paper/month,
     restore purchases; the monthly counter lives in the Worker's D1 (`quota_usage`);
@@ -87,10 +95,11 @@ the phone; the Worker never stores images.
   start of every drain; upgrade (phase 10) calls `releaseWaitingQuota()`.
 - `failed` papers show "Try again" (`AiQueueService.retry`) and "Fill in yourself" (opens the
   paper's edit form; saving `cancel`s the job → `ai_status = none`).
-- Reminder notifications are not scheduled yet (phase 8 uses `RemindersDao.allActive()`).
 - Build pins: Kotlin plugin 2.3.21 (firebase-auth 25 ships Kotlin 2.4 metadata), jvmTarget in
   `kotlin { compilerOptions }`; `workmanager_android` 0.9.2 + `workmanager_platform_interface`
   0.9.3 pinned for Flutter 3.35 — unpin with a Flutter ≥ 3.38 upgrade (workmanager 0.10.x).
+  `connectivity_plus` < 7.3.2 for the same reason: 7.3.2+ needs dbus 0.8, which only
+  flutter_local_notifications 21+ (Dart 3.10) accepts. Android needs core-library desugaring.
 
 ## AI + cost rules
 - **All AI goes through the Cloudflare Worker** (`/worker`, TypeScript + Wrangler). The app

@@ -5,6 +5,9 @@ abstract final class AppRoutes {
   static const home = '/home';
   static const capture = '/capture';
 
+  /// Upcoming reminders across all papers.
+  static const reminders = '/reminders';
+
   /// One paper; build with [paperFor]. `?edit=1` opens the edit form.
   static const paper = '/paper/:id';
   static String paperFor(String paperId, {bool edit = false}) =>

@@ -22,6 +22,7 @@ import 'features/ai_queue/data/background_entry.dart';
 import 'features/ai_queue/data/background_scheduler.dart';
 import 'features/ai_queue/domen/services/ai_queue_service.dart';
 import 'features/capture/data/share_intent_service.dart';
+import 'features/reminders/domen/services/reminder_notification_service.dart';
 
 void main() {
   runZonedGuarded<Future<void>>(() async {
@@ -74,7 +75,12 @@ void main() {
 
 Future<void> _deferredInit() async {
   // Errors are captured inside; screens await DbService.ready.
-  unawaited(DbService.init().then(_startAiQueue, onError: (_) {}));
+  unawaited(
+    DbService.init().then((service) {
+      _startAiQueue(service);
+      _startReminders(service);
+    }, onError: (_) {}),
+  );
   unawaited(Get.find<ShareIntentService>().start());
   // Both never throw; defaults apply until they finish.
   unawaited(RemoteConfigService().init());
@@ -89,6 +95,20 @@ void _startAiQueue(DbService service) {
       db: service.db,
       runner: buildAiQueueRunner(db: service.db, client: Get.find<AiClient>()),
       network: Get.find<NetworkController>(),
+    ),
+    permanent: true,
+  );
+}
+
+/// Reminder notifications follow the database from here on (and taps open
+/// the paper once home is ready).
+void _startReminders(DbService service) {
+  final locale = Get.find<LocaleController>();
+  Get.put(
+    ReminderNotificationService(
+      db: service.db,
+      language: () => locale.language.value,
+      languageChanges: locale.language.stream,
     ),
     permanent: true,
   );

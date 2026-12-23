@@ -7,6 +7,7 @@ import '../../../../core/utils/bangla_number.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../database/app_database.dart';
 import '../../../../database/enums.dart';
+import '../../../reminders/presentation/widgets/notification_permission_banner.dart';
 import '../../domen/controllers/paper_detail_controller.dart';
 import '../../models/reminder_draft.dart';
 import 'paper_info_section.dart';
@@ -47,6 +48,11 @@ class RemindersSection extends StatelessWidget {
             label: Text('reminder.add'.tr),
           ),
         ),
+        // Only once there is something to be notified about.
+        if (reminders.any((r) => !r.isDone)) ...[
+          const NotificationPermissionBanner(),
+          SizedBox(height: 8.h),
+        ],
         if (reminders.isEmpty)
           Text(
             'reminder.none'.tr,

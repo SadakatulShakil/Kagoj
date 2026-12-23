@@ -12,6 +12,7 @@ import '../../../../database/enums.dart';
 import '../../../../database/search_text.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../capture/data/share_intent_service.dart';
+import '../../../reminders/domen/services/reminder_notification_service.dart';
 import '../../models/vault_filter.dart';
 
 /// Home: every paper, as a grid or list, narrowed by type / favourites chips
@@ -69,6 +70,10 @@ class VaultController extends GetxController {
     // Home is on screen: shared files may now open the review screen.
     if (Get.isRegistered<ShareIntentService>()) {
       Get.find<ShareIntentService>().markReady();
+    }
+    // …and a reminder tap that launched the app may open its paper.
+    if (Get.isRegistered<ReminderNotificationService>()) {
+      Get.find<ReminderNotificationService>().markReady();
     }
   }
 

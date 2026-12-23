@@ -6,6 +6,8 @@ import '../features/onboarding/domen/binding/onboarding_binding.dart';
 import '../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../features/paper_detail/presentation/pages/page_viewer_page.dart';
 import '../features/paper_detail/presentation/pages/paper_detail_page.dart';
+import '../features/reminders/domen/binding/reminders_binding.dart';
+import '../features/reminders/presentation/pages/reminders_page.dart';
 import '../features/splash/domen/binding/splash_binding.dart';
 import '../features/splash/presentation/pages/splash_page.dart';
 import '../features/vault/domen/binding/vault_binding.dart';
@@ -45,6 +47,11 @@ abstract final class AppPages {
       name: AppRoutes.pageViewer,
       page: () => const PageViewerPage(),
       transition: Transition.fadeIn,
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.reminders,
+      page: () => const RemindersPage(),
+      binding: RemindersBinding(),
     ),
   ];
 }

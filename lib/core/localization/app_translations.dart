@@ -10,6 +10,18 @@ class AppTranslations extends Translations {
   @override
   Map<String, Map<String, String>> get keys => {bn: bnStrings, en: enStrings};
 
+  /// `.tr` without GetX — for the WorkManager isolate (no GetMaterialApp).
+  /// Falls back to Bangla, then to the key.
+  static String text(
+    String lang,
+    String key, [
+    Map<String, String> params = const {},
+  ]) {
+    var s = (lang == en ? enStrings : bnStrings)[key] ?? bnStrings[key] ?? key;
+    params.forEach((k, v) => s = s.replaceAll('@$k', v));
+    return s;
+  }
+
   static const Map<String, String> bnStrings = {
     // App
     'app.name': 'কাগজ',
@@ -218,6 +230,23 @@ class AppTranslations extends Translations {
     'reminder.err_date': 'শেষ তারিখ বেছে নিন।',
     'reminder.err_past':
         'জানানোর সময়টি পেরিয়ে গেছে — পরের কোনো সময় বেছে নিন।',
+    'reminder.channel_name': 'রিমাইন্ডার',
+    'reminder.channel_desc':
+        'বিল, মেয়াদ ও অন্যান্য শেষ তারিখের আগে মনে করিয়ে দেয়',
+    'reminder.notif_default_title': 'কাগজের রিমাইন্ডার',
+    'reminder.notif_off':
+        'নোটিফিকেশন বন্ধ — রিমাইন্ডার সময়মতো জানানো যাবে না।',
+    'reminder.notif_turn_on': 'চালু করুন',
+    'reminder.upcoming_title': 'আসন্ন রিমাইন্ডার',
+    'reminder.upcoming_empty_title': 'কোনো রিমাইন্ডার নেই',
+    'reminder.upcoming_empty_message':
+        'বিল বা কাগজে শেষ তারিখ থাকলে কাগজ নিজেই রিমাইন্ডার বানাবে। কোনো কাগজ খুলে নিজেও যোগ করতে পারেন।',
+    'reminder.section_overdue': 'সময় পেরিয়ে গেছে',
+    'reminder.section_today': 'আজ',
+    'reminder.section_week': 'আগামী ৭ দিন',
+    'reminder.section_later': 'পরে',
+    'reminder.marked_done': 'সম্পন্ন হিসেবে চিহ্নিত',
+    'reminder.undo': 'ফিরিয়ে নিন',
 
     'value_type.text': 'লেখা',
     'value_type.date': 'তারিখ',
@@ -468,6 +497,21 @@ class AppTranslations extends Translations {
     'reminder.err_title': 'Enter what to be reminded about.',
     'reminder.err_date': 'Pick the due date.',
     'reminder.err_past': 'That time has already passed — pick a later one.',
+    'reminder.channel_name': 'Reminders',
+    'reminder.channel_desc': 'Before bills, expiries and other due dates',
+    'reminder.notif_default_title': 'Paper reminder',
+    'reminder.notif_off': "Notifications are off — reminders can't reach you.",
+    'reminder.notif_turn_on': 'Turn on',
+    'reminder.upcoming_title': 'Upcoming reminders',
+    'reminder.upcoming_empty_title': 'No reminders',
+    'reminder.upcoming_empty_message':
+        'Kagoj adds reminders for bills and papers with due dates. You can also add one from any paper.',
+    'reminder.section_overdue': 'Overdue',
+    'reminder.section_today': 'Today',
+    'reminder.section_week': 'Next 7 days',
+    'reminder.section_later': 'Later',
+    'reminder.marked_done': 'Marked as done',
+    'reminder.undo': 'Undo',
 
     'value_type.text': 'Text',
     'value_type.date': 'Date',

@@ -3,11 +3,15 @@ import 'package:uuid/uuid.dart';
 
 import '../app_database.dart';
 import '../enums.dart';
+import '../tables/papers.dart';
 import '../tables/reminders.dart';
 
 part 'reminders_dao.g.dart';
 
-@DriftAccessor(tables: [Reminders])
+/// An active reminder with its paper (null for a reminder without one).
+typedef ReminderWithPaper = ({Reminder reminder, Paper? paper});
+
+@DriftAccessor(tables: [Reminders, Papers])
 class RemindersDao extends DatabaseAccessor<AppDatabase>
     with _$RemindersDaoMixin {
   RemindersDao(super.attachedDatabase);
@@ -37,13 +41,42 @@ class RemindersDao extends DatabaseAccessor<AppDatabase>
         .watch();
   }
 
-  /// Every active reminder — used to reschedule notifications after reboot
-  /// or restore (phase 8).
+  /// Every active reminder (incl. ones whose paper is deleted — see
+  /// [activeWithPapers] for what is notified).
   Future<List<Reminder>> allActive() =>
       (select(reminders)
             ..where(_active)
             ..orderBy([(r) => OrderingTerm.asc(r.remindAt)]))
           .get();
+
+  /// Not done, not deleted, and its paper (if any) not deleted — what gets
+  /// notifications and what the upcoming list shows. Soonest due first.
+  JoinedSelectStatement<HasResultSet, dynamic> _activeWithPapers() {
+    final q =
+        select(reminders).join([
+            leftOuterJoin(papers, papers.id.equalsExp(reminders.paperId)),
+          ])
+          ..where(
+            _active(reminders) &
+                (papers.id.isNull() | papers.isDeleted.equals(false)),
+          )
+          ..orderBy([
+            OrderingTerm.asc(reminders.dueAt),
+            OrderingTerm.asc(reminders.remindAt),
+            OrderingTerm.asc(reminders.id),
+          ]);
+    return q;
+  }
+
+  ReminderWithPaper _row(TypedResult r) =>
+      (reminder: r.readTable(reminders), paper: r.readTableOrNull(papers));
+
+  Future<List<ReminderWithPaper>> activeWithPapers() async =>
+      (await _activeWithPapers().get()).map(_row).toList();
+
+  /// Re-emits when reminders or papers change (titles, deletes).
+  Stream<List<ReminderWithPaper>> watchActiveWithPapers() =>
+      _activeWithPapers().watch().map((rows) => rows.map(_row).toList());
 
   Future<Reminder?> getById(String id) =>
       (select(reminders)..where((r) => r.id.equals(id))).getSingleOrNull();
