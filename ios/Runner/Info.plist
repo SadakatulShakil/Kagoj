@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 	<dict>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Unlock Kagoj with Face ID</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Kagoj uses the camera to scan your papers.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Kagoj lets you pick photos of your papers to save them.</string>
+		<key>NSFaceIDUsageDescription</key>
+		<string>Unlock Kagoj with Face ID</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Kagoj uses the camera to scan your papers.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Kagoj lets you pick photos of your papers to save them.</string>
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>

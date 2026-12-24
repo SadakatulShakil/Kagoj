@@ -95,6 +95,7 @@ dev_dependencies:
   drift_dev: ^2.31.0
   build_runner: ^2.15.1
   flutter_native_splash: ^2.4.7
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -131,7 +132,33 @@ flutter:
 flutter_native_splash:
   color: "#F7F5F0"
   color_dark: "#111614"
+  # 512 px, treated as 4x → 128 dp centred.
+  image: assets/icon/kagoj_icon.png
   android_12:
     color: "#F7F5F0"
     color_dark: "#111614"
+    # Android 12+ masks the splash icon to a circle: green circle with the
+    # card inside, like the adaptive launcher icon.
+    image: assets/icon/splash_android12.png
+    icon_background_color: "#0D6F50"
+    icon_background_color_dark: "#0D6F50"
   web: false
+
+# App icon. Source: assets/icon/kagoj_icon.png (512 px). Android 8+ uses the
+# adaptive pair (green background + foreground inside the safe zone).
+# Regenerate after changes: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/kagoj_icon.png"
+  min_sdk_android: 24
+  adaptive_icon_background: "#0D6F50"
+  adaptive_icon_foreground: "assets/icon/kagoj_icon_foreground.png"
+  remove_alpha_ios: true
+  background_color_ios: "#0D6F50"
+  web:
+    generate: false
+  windows:
+    generate: false
+  macos:
+    generate: false

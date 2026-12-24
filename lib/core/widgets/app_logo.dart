@@ -5,12 +5,14 @@ import 'package:get/get.dart';
 import '../theme/app_fonts.dart';
 import '../theme/app_theme_colors.dart';
 
-/// Placeholder brand mark: a folded-paper icon tile + the localized app name.
-/// Swap for the real logo asset when it exists.
+/// Brand mark: the app icon (`assets/images/app_logo.png`, same art as the
+/// launcher icon) + the localized app name.
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 88, this.showName = true});
 
-  /// Icon tile edge in design units (scaled with `.r`).
+  static const asset = 'assets/images/app_logo.png';
+
+  /// Icon edge in design units (scaled with `.r`).
   final double size;
   final bool showName;
 
@@ -21,47 +23,15 @@ class AppLogo extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
+        Image.asset(
+          asset,
+          key: const Key('app_logo'),
           width: tile,
           height: tile,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(tile * 0.28),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.25),
-                blurRadius: tile * 0.3,
-                offset: Offset(0, tile * 0.08),
-              ),
-            ],
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(
-                Icons.description_rounded,
-                size: tile * 0.56,
-                color: Colors.white,
-              ),
-              // Amber "stamp" dot — the accent of the palette.
-              Positioned(
-                right: tile * 0.18,
-                bottom: tile * 0.18,
-                child: Container(
-                  width: tile * 0.2,
-                  height: tile * 0.2,
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.primary,
-                      width: tile * 0.03,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          filterQuality: FilterQuality.medium,
+          // The name below says it; alone (lock screen) it's the app's mark.
+          excludeFromSemantics: showName,
+          semanticLabel: showName ? null : 'app.name'.tr,
         ),
         if (showName) ...[
           SizedBox(height: 16.h),

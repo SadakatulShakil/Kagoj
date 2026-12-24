@@ -128,7 +128,7 @@ class _LockScreenState extends State<LockScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppLogo(size: 64.r, showName: false),
+                const AppLogo(size: 64, showName: false),
                 SizedBox(height: 16.h),
                 Text(
                   'lock.title'.tr,
